@@ -40,7 +40,7 @@ export function loc(key, variables) {
 }
 
 function getString(locale) {
-    $.ajaxSetup({ async: false });
+    $.ajaxSetup({ async: false, crossDomain: true });
 
     let defaultString;
     $.getJSON("strings/strings.json", (data) => { defaultString = data; });
@@ -83,7 +83,7 @@ function getString(locale) {
         }
     }
 
-    $.ajaxSetup({ async: true });
+    $.ajaxSetup({ async: true, crossDomain: true });
     strings = defaultString;
 }
 
