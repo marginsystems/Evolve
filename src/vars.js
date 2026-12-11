@@ -101,6 +101,10 @@ export function setGlobal(gameState) {
     global = gameState;
 }
 
+if (typeof window !== 'undefined') {
+    window.__getEvolveGlobal = () => global;
+}
+
 if (!global['version']){
     global['version'] = '0.2.0';
 }

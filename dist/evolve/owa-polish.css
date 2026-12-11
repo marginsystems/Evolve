@@ -1,0 +1,848 @@
+:root {
+  --evo-bg: #161513;
+  --evo-panel: #1c1a17;
+  --evo-elevated: #25221e;
+  --evo-elevated-hover: #2f2b25;
+  --evo-ink: #efe8da;
+  --evo-muted: #aba08f;
+  --evo-subtle: #7c7264;
+  --evo-hairline: rgba(239, 232, 218, 0.11);
+  --evo-hairline-strong: rgba(239, 232, 218, 0.24);
+  --evo-sage: #5ea873;
+  --evo-sage-fill: #448959;
+  --evo-sage-hover: #3b794e;
+  --evo-amber: #d99b43;
+  --evo-terracotta: #cf654c;
+  --evo-font-display: "Fraunces", Georgia, serif;
+  --evo-font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --evo-font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ---------- Core Evolve Warm Herbarium Override (Zero AI slop, crisp editorial stone) ---------- */
+
+html,
+body,
+html.dark,
+html.dark body {
+  background-color: var(--evo-bg) !important;
+  color: var(--evo-ink) !important;
+  font-family: var(--evo-font-body) !important;
+  height: 100vh !important;
+  overflow: hidden !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hide broken external promo footer links (Wiki/Reddit/Discord/Patreon/Donate) */
+.promoBar {
+  display: none !important;
+}
+
+/* Top bar: safe clearance for OWA top-left badge + crisp height & typography */
+#topBar.topBar {
+  background-color: var(--evo-panel) !important;
+  border-bottom: 1px solid var(--evo-hairline-strong) !important;
+  padding: 0 14px 0 60px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px;
+  font-family: var(--evo-font-body) !important;
+  font-size: 13px !important;
+  color: var(--evo-ink) !important;
+  position: relative;
+  z-index: 20;
+}
+
+#topBar .planetWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--evo-font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--evo-ink) !important;
+  flex-shrink: 0;
+}
+
+#topBar .calendar {
+  font-family: var(--evo-font-mono) !important;
+  font-size: 12px !important;
+  color: var(--evo-muted) !important;
+  flex: 1;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#topBar .version {
+  display: none !important;
+}
+
+/* Top bar OWA Utility Cluster */
+.owa-top-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.owa-bar-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 1px solid var(--evo-hairline-strong);
+  background: var(--evo-elevated);
+  color: var(--evo-ink);
+  font-family: var(--evo-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.owa-bar-btn:hover {
+  background: var(--evo-elevated-hover);
+  border-color: rgba(239, 232, 218, 0.42);
+}
+
+.owa-bar-btn.is-score {
+  border-color: rgba(217, 155, 67, 0.42);
+  color: var(--evo-amber);
+}
+
+.owa-bar-btn.is-score strong {
+  color: var(--evo-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-bar-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* Main workspace fills exact viewport height below #topBar */
+#main.main {
+  height: calc(100vh - 40px) !important;
+  margin-top: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+#main > .columns {
+  height: 100% !important;
+  margin: 0 !important;
+}
+
+/* Left Column: Race info, Message Log, Resources */
+.leftColumn {
+  background: var(--evo-panel) !important;
+  border-right: 1px solid var(--evo-hairline) !important;
+  height: 100% !important;
+  padding: 10px 12px 12px 12px !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+}
+
+#race.race.colHeader {
+  border-bottom: 1px solid var(--evo-hairline) !important;
+  padding-bottom: 8px !important;
+  margin-bottom: 8px !important;
+}
+
+#race .name {
+  font-family: var(--evo-font-display) !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: var(--evo-ink) !important;
+  letter-spacing: -0.01em;
+}
+
+#msgQueue.msgQueue {
+  background: rgba(22, 21, 19, 0.55) !important;
+  border: 1px solid var(--evo-hairline) !important;
+  border-radius: 3px !important;
+  padding: 6px 8px !important;
+  margin-bottom: 10px !important;
+  font-size: 12px !important;
+}
+
+#msgQueueHeader {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  font-size: 11px !important;
+}
+
+#msgQueueHeader h2 {
+  font-family: var(--evo-font-mono) !important;
+  font-size: 10.5px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--evo-sage) !important;
+  margin-right: auto !important;
+  text-decoration: none !important;
+}
+
+#msgQueueHeader .zero {
+  font-size: 11px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#msgQueueFilters {
+  border-bottom: 1px solid var(--evo-hairline) !important;
+  padding-bottom: 4px !important;
+  margin-bottom: 5px !important;
+  font-size: 11px !important;
+}
+
+#msgQueueFilters a {
+  padding: 0 4px !important;
+  margin-right: 4px !important;
+}
+
+/* Tooltips & Poppers in matching Warm Herbarium Stone */
+html.dark .popper,
+.popper {
+  background-color: #23201c !important;
+  color: var(--evo-ink) !important;
+  border: 1px solid var(--evo-hairline-strong) !important;
+  border-radius: 4px !important;
+  font-family: var(--evo-font-body) !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+#resources {
+  flex: 1 !important;
+  overflow-y: auto !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+#resources .resource {
+  background: rgba(22, 21, 19, 0.5) !important;
+  border-bottom: 1px solid var(--evo-hairline) !important;
+  padding: 5px 8px !important;
+  font-family: var(--evo-font-mono) !important;
+  font-size: 12.5px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+#resources .resource:nth-child(even) {
+  background: rgba(37, 34, 30, 0.45) !important;
+}
+
+#resources .resource .name {
+  font-family: var(--evo-font-body) !important;
+  font-weight: 600 !important;
+}
+
+/* Main Column */
+#mainColumn {
+  background: var(--evo-bg) !important;
+  height: 100% !important;
+  padding: 12px 20px 20px 20px !important;
+  overflow-y: auto !important;
+}
+
+#queueColumn {
+  background: var(--evo-panel) !important;
+  border-left: 1px solid var(--evo-hairline) !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+}
+
+/* Tabs */
+#mainColumn .b-tabs .tabs {
+  border-bottom: 1px solid var(--evo-hairline-strong) !important;
+  margin-bottom: 14px !important;
+}
+
+#mainColumn .b-tabs .tabs ul {
+  border-bottom: none !important;
+  gap: 4px;
+}
+
+#mainColumn .b-tabs .tabs li a {
+  font-family: var(--evo-font-body) !important;
+  font-weight: 600 !important;
+  font-size: 13.5px !important;
+  color: var(--evo-muted) !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  padding: 8px 14px !important;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+#mainColumn .b-tabs .tabs li a:hover {
+  color: var(--evo-ink) !important;
+  background: transparent !important;
+}
+
+#mainColumn .b-tabs .tabs li.is-active a {
+  color: var(--evo-sage) !important;
+  border-bottom-color: var(--evo-sage) !important;
+}
+
+/* Action Buttons — flat tactile stone, crisp 3px radius, zero gradients */
+html.dark .action .button,
+.action .button {
+  background-color: var(--evo-elevated) !important;
+  color: var(--evo-ink) !important;
+  border: 1px solid var(--evo-hairline-strong) !important;
+  border-radius: 3px !important;
+  font-family: var(--evo-font-body) !important;
+  font-weight: 600 !important;
+  font-size: 13.5px !important;
+  min-height: 40px !important;
+  padding: 8px 14px !important;
+  box-shadow: none !important;
+  transition: background-color 110ms ease, border-color 110ms ease, transform 70ms ease !important;
+}
+
+html.dark .action .button:hover:not(:disabled),
+.action .button:hover:not(:disabled) {
+  background-color: var(--evo-elevated-hover) !important;
+  border-color: var(--evo-sage) !important;
+  color: #ffffff !important;
+}
+
+html.dark .action .button:active:not(:disabled),
+.action .button:active:not(:disabled) {
+  transform: translateY(1px) !important;
+}
+
+html.dark .action.cna .button,
+.action.cna .button {
+  opacity: 0.52 !important;
+  border-color: var(--evo-hairline) !important;
+}
+
+html.dark .action .button .count,
+.action .button .count {
+  font-family: var(--evo-font-mono) !important;
+  font-size: 12px !important;
+  color: var(--evo-amber) !important;
+}
+
+/* Color tokens harmony */
+html.dark .has-text-warning {
+  color: var(--evo-amber) !important;
+}
+
+html.dark .has-text-success {
+  color: var(--evo-sage) !important;
+}
+
+html.dark .has-text-advanced {
+  color: #7eb8a8 !important;
+}
+
+html.dark .has-text-danger {
+  color: var(--evo-terracotta) !important;
+}
+
+/* Highlight ring for guided onboarding target */
+html.dark .action.owa-guide-focus .button,
+.action.owa-guide-focus .button,
+.button.owa-guide-focus {
+  border-color: var(--evo-sage) !important;
+  background-color: rgba(68, 137, 89, 0.2) !important;
+  box-shadow: 0 0 0 2px rgba(94, 168, 115, 0.35) !important;
+  animation: owa-guide-pulse 1.6s ease-in-out infinite !important;
+}
+
+@keyframes owa-guide-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(94, 168, 115, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(94, 168, 115, 0.55);
+  }
+}
+
+/* ---------- Inline Guided Onboarding Strip (Clean hairline bar, ZERO nested cards) ---------- */
+
+.owa-guide-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 14px;
+  margin-bottom: 16px;
+  background: var(--evo-panel);
+  border: 1px solid var(--evo-hairline-strong);
+  border-left: 3px solid var(--evo-sage);
+  border-radius: 3px;
+}
+
+.owa-guide-bar.is-hidden {
+  display: none;
+}
+
+.owa-guide-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.owa-guide-step {
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--evo-amber);
+}
+
+.owa-guide-text {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--evo-ink);
+}
+
+.owa-guide-text strong {
+  color: var(--evo-sage);
+  font-weight: 700;
+}
+
+.owa-guide-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.owa-guide-progress {
+  font-family: var(--evo-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--evo-ink);
+  padding: 4px 9px;
+  border-radius: 3px;
+  background: var(--evo-bg);
+  border: 1px solid var(--evo-hairline);
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-guide-dismiss {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--evo-subtle);
+  font-family: var(--evo-font-mono);
+  font-size: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.owa-guide-dismiss:hover {
+  color: var(--evo-ink);
+  border-color: var(--evo-hairline-strong);
+}
+
+/* ---------- Full-Bleed Editorial Title Screen (Zero AI Slop, Zero Cards-in-Cards) ---------- */
+
+.owa-title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: var(--evo-bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 44px 22px 68px;
+  overflow: hidden;
+  transition: opacity 220ms ease;
+}
+
+.owa-title-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#owa-title-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.owa-title-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(22, 21, 19, 0.96) 0%,
+    rgba(22, 21, 19, 0.88) 42%,
+    rgba(22, 21, 19, 0.16) 70%,
+    rgba(22, 21, 19, 0.08) 100%
+  );
+}
+
+.owa-title-top,
+.owa-title-main,
+.owa-title-footer {
+  position: relative;
+  z-index: 2;
+}
+
+.owa-title-top {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.owa-title-main {
+  max-width: 530px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.owa-title-eyebrow {
+  font-family: var(--evo-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--evo-amber);
+}
+
+.owa-title-heading {
+  font-family: var(--evo-font-display);
+  font-size: clamp(48px, 6.2vw, 76px);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  color: var(--evo-ink);
+}
+
+.owa-title-lead {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--evo-muted);
+  max-width: 470px;
+}
+
+.owa-arc-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--evo-hairline);
+}
+
+.owa-arc-row {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--evo-hairline);
+}
+
+.owa-arc-idx {
+  font-family: var(--evo-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--evo-sage);
+}
+
+.owa-arc-copy {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--evo-muted);
+}
+
+.owa-arc-copy strong {
+  color: var(--evo-ink);
+  font-weight: 600;
+}
+
+.owa-title-cta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.owa-btn-primary {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 28px;
+  border-radius: 3px;
+  border: 1px solid #6ec086;
+  background: var(--evo-sage-fill);
+  color: #f7f3eb;
+  font-family: var(--evo-font-body);
+  font-weight: 700;
+  font-size: 15.5px;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 70ms ease;
+}
+
+.owa-btn-primary:hover {
+  background: var(--evo-sage-hover);
+}
+
+.owa-btn-primary:active {
+  transform: translateY(1px);
+}
+
+.owa-btn-secondary {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 3px;
+  border: 1px solid var(--evo-hairline-strong);
+  background: var(--evo-elevated);
+  color: var(--evo-ink);
+  font-family: var(--evo-font-body);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.owa-btn-secondary:hover {
+  background: var(--evo-elevated-hover);
+  border-color: rgba(239, 232, 218, 0.42);
+}
+
+.owa-title-status {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 16px;
+  border-left: 1px solid var(--evo-hairline-strong);
+}
+
+.owa-title-status-label {
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--evo-subtle);
+}
+
+.owa-title-status-val {
+  font-family: var(--evo-font-mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--evo-amber);
+}
+
+.owa-title-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--evo-font-mono);
+  font-size: 11px;
+  color: var(--evo-subtle);
+}
+
+/* ---------- Modal Sheet (Evolution Scoreboard & Field Guide) ---------- */
+
+.owa-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(12, 11, 10, 0.68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.owa-modal-sheet {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--evo-panel);
+  border: 1px solid var(--evo-hairline-strong);
+  border-radius: 4px;
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.owa-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.owa-modal-kicker {
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--evo-amber);
+  margin-bottom: 4px;
+}
+
+.owa-modal-title {
+  font-family: var(--evo-font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.08;
+  color: var(--evo-ink);
+}
+
+.owa-modal-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--evo-hairline);
+  border-bottom: 1px solid var(--evo-hairline);
+  padding: 12px 0;
+  gap: 10px;
+}
+
+.owa-modal-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.owa-modal-metric + .owa-modal-metric {
+  padding-left: 12px;
+  border-left: 1px solid var(--evo-hairline);
+}
+
+.owa-metric-lbl {
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--evo-subtle);
+}
+
+.owa-metric-val {
+  font-family: var(--evo-font-mono);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--evo-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-metric-val.is-amber {
+  color: var(--evo-amber);
+}
+
+.owa-metric-val.is-sage {
+  color: var(--evo-sage);
+}
+
+.owa-modal-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--evo-hairline);
+}
+
+.owa-modal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--evo-hairline);
+  font-size: 13.5px;
+  color: var(--evo-muted);
+}
+
+.owa-modal-row strong {
+  color: var(--evo-ink);
+  font-weight: 600;
+}
+
+.owa-modal-row .mono {
+  font-family: var(--evo-font-mono);
+  font-size: 12px;
+  color: var(--evo-sage);
+  flex-shrink: 0;
+}
+
+.owa-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+/* ---------- Compact Embed (1120x630) & Mobile ---------- */
+
+@media (max-height: 670px) {
+  .owa-title-overlay {
+    padding: 16px 32px 16px 64px;
+  }
+  .owa-title-main {
+    gap: 12px;
+  }
+  .owa-title-heading {
+    font-size: 54px;
+  }
+  .owa-title-lead {
+    font-size: 14.5px;
+  }
+  .owa-arc-row {
+    padding: 7px 0;
+  }
+  .owa-btn-primary {
+    padding: 11px 24px;
+    font-size: 14.5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .owa-title-overlay {
+    padding: 16px 20px;
+  }
+  .owa-title-scrim {
+    background: linear-gradient(180deg, rgba(22, 21, 19, 0.94) 0%, rgba(22, 21, 19, 0.88) 70%, rgba(22, 21, 19, 0.72) 100%);
+  }
+  .owa-bar-btn span {
+    display: none;
+  }
+  .owa-bar-btn.is-score span {
+    display: inline;
+  }
+}
