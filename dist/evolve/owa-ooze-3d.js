@@ -1687,13 +1687,20 @@ class OozeMicroscope3D {
     const info = getStageInfo(s);
     if (this.stageNameEl) this.stageNameEl.textContent = info.stage;
     if (this.rnaValEl) this.rnaValEl.textContent = `${s.rna} / ${s.rnaMax}`;
-    if (this.rnaRateEl) this.rnaRateEl.textContent = `${s.rnaRate >= 0 ? "+" : ""}${s.rnaRate.toFixed(s.rnaRate % 1 ? 1 : 0)}/s`;
+    const fmtRate = (v) => (v === 0 ? "0/s" : `${v > 0 ? "+" : ""}${v.toFixed(v % 1 ? 1 : 0)}/s`);
+    if (this.rnaRateEl) {
+      this.rnaRateEl.textContent = fmtRate(s.rnaRate);
+      this.rnaRateEl.classList.toggle("is-pos-sage", s.rnaRate > 0);
+    }
     if (this.rnaBarEl) this.rnaBarEl.style.width = `${clamp((s.rna / s.rnaMax) * 100, 0, 100)}%`;
 
     const showDna = s.dna > 0 || Boolean(getEvolveGlobal()?.resource?.DNA?.display);
     if (this.dnaRowEl) this.dnaRowEl.classList.toggle("is-hidden", !showDna);
     if (this.dnaValEl) this.dnaValEl.textContent = `${s.dna} / ${s.dnaMax}`;
-    if (this.dnaRateEl) this.dnaRateEl.textContent = `${s.dnaRate >= 0 ? "+" : ""}${s.dnaRate.toFixed(s.dnaRate % 1 ? 1 : 0)}/s`;
+    if (this.dnaRateEl) {
+      this.dnaRateEl.textContent = fmtRate(s.dnaRate);
+      this.dnaRateEl.classList.toggle("is-pos-amber", s.dnaRate > 0);
+    }
     if (this.dnaBarEl) this.dnaBarEl.style.width = `${clamp((s.dna / s.dnaMax) * 100, 0, 100)}%`;
 
     const counts = [];
