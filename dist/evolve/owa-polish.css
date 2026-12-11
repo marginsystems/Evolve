@@ -1001,6 +1001,60 @@ html.dark .action.owa-guide-focus .button,
 
 .owa-hud-bar-fill.is-sage { background: #5ea873; }
 .owa-hud-bar-fill.is-amber { background: #d99b43; }
+.owa-hud-bar-fill.is-vent { background: linear-gradient(90deg, #3c9c78, #7ae09b); transition: width 120ms linear; }
+
+.owa-hud-res-row.is-full .owa-hud-bar-fill.is-sage {
+  background: #e09a43;
+}
+
+.owa-hud-res-row.is-full .val {
+  color: #f4be66;
+}
+
+.owa-hud-vent-row {
+  padding-top: 7px;
+  border-top: 1px solid rgba(239, 232, 218, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.owa-hud-vent-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-hud-vent-meta .lbl {
+  color: #6bc7a4;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.owa-hud-vent-meta .val {
+  color: var(--evo-ink);
+  font-weight: 600;
+  margin-left: auto;
+}
+
+.owa-hud-vent-meta .rate {
+  color: var(--evo-subtle);
+  min-width: 44px;
+  text-align: right;
+}
+
+.owa-hud-vent-bar {
+  height: 2.5px;
+  width: 100%;
+  background: rgba(239, 232, 218, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
 
 .owa-hud-counts {
   padding-top: 7px;
@@ -1337,10 +1391,22 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-guide-focus:not(.cna
 
 /* Unaffordable state: quiet, consistent, zero layout shift */
 body.owa-ooze-fullscreen #mainColumn #evolution .action.cna a.button,
-body.owa-ooze-fullscreen #mainColumn #evolution .action.cna .button {
+body.owa-ooze-fullscreen #mainColumn #evolution .action.cna .button,
+body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-capped a.button,
+body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-recharging a.button {
   background-color: rgba(25, 23, 20, 0.72) !important;
   border-color: rgba(239, 232, 218, 0.06) !important;
   opacity: 0.56 !important;
+}
+
+body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-capped a.button {
+  border-color: rgba(217, 155, 67, 0.38) !important;
+  color: #f0be62 !important;
+}
+
+body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-recharging a.button {
+  border-color: rgba(107, 199, 164, 0.24) !important;
+  color: #82cfb2 !important;
 }
 
 /* Exceeds storage capacity (need Membrane): legible warm terracotta instead of dark red */
