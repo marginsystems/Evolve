@@ -223,7 +223,8 @@ html.dark .popper,
   border-radius: 4px !important;
   font-family: var(--evo-font-body) !important;
   font-size: 12.5px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
+  z-index: 600 !important;
 }
 
 #resources {
@@ -864,52 +865,63 @@ html.dark .action.owa-guide-focus .button,
   }
 }
 
-/* ---------- Live Primordial Ooze Optical Microscope Viewport ---------- */
+/* ---------- Full-Screen 3D Primordial Ooze Microscope Stage (Act 1) ---------- */
 
-.owa-ooze-panel {
-  flex: 1 1 auto;
-  min-height: 290px;
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  background: #0d120e;
-  border: 1px solid var(--evo-hairline-strong);
-  border-radius: 4px;
+.owa-ooze-stage {
+  position: fixed;
+  top: 40px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  background: #070c09;
   overflow: hidden;
-  position: relative;
-}
-
-.owa-ooze-panel.is-collapsed {
-  flex: 0 0 auto;
-  min-height: 0;
-}
-
-.owa-ooze-panel.is-collapsed .owa-ooze-stage-wrap {
   display: none;
 }
 
-.owa-ooze-head {
+#owa-ooze-gl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#owa-ooze-gl.is-dragging {
+  cursor: grabbing;
+}
+
+/* Floating Top-Left Compact Resource & Specimen HUD */
+.owa-ooze-hud-top-left {
+  position: fixed;
+  top: 54px;
+  left: 16px;
+  z-index: 34;
+  width: 224px;
+  pointer-events: auto;
+}
+
+.owa-hud-res-card {
+  background: rgba(19, 18, 16, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(239, 232, 218, 0.16);
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owa-hud-species {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 36px;
-  padding: 0 12px;
-  background: var(--evo-panel);
-  border-bottom: 1px solid var(--evo-hairline);
-  flex-shrink: 0;
-}
-
-.owa-ooze-panel.is-collapsed .owa-ooze-head {
-  border-bottom: none;
-}
-
-.owa-ooze-head-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
+  gap: 7px;
+  font-family: var(--evo-font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--evo-ink);
+  letter-spacing: -0.01em;
 }
 
 .owa-ooze-dot {
@@ -917,163 +929,370 @@ html.dark .action.owa-guide-focus .button,
   height: 7px;
   border-radius: 50%;
   background: var(--evo-sage);
-  box-shadow: 0 0 8px rgba(94, 168, 115, 0.7);
+  box-shadow: 0 0 8px rgba(94, 168, 115, 0.85);
   flex-shrink: 0;
 }
 
-.owa-ooze-stage {
-  font-family: var(--evo-font-display);
-  font-size: 14px;
+.owa-hud-res-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.owa-hud-res-row.is-hidden {
+  display: none;
+}
+
+.owa-hud-res-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--evo-font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-hud-res-meta .lbl {
   font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.owa-hud-res-meta .lbl.is-sage { color: #7ae09b; }
+.owa-hud-res-meta .lbl.is-amber { color: #f0be62; }
+
+.owa-hud-res-meta .val {
   color: var(--evo-ink);
-  white-space: nowrap;
+  font-weight: 600;
+  margin-left: auto;
 }
 
-.owa-ooze-sep {
-  color: var(--evo-subtle);
-  flex-shrink: 0;
-}
-
-.owa-ooze-sub {
-  font-family: var(--evo-font-body);
-  font-size: 12px;
+.owa-hud-res-meta .rate {
   color: var(--evo-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 10.5px;
+  min-width: 34px;
+  text-align: right;
 }
 
-.owa-ooze-head-right {
+.owa-hud-bar {
+  height: 3px;
+  width: 100%;
+  background: rgba(239, 232, 218, 0.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.owa-hud-bar-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 180ms ease;
+}
+
+.owa-hud-bar-fill.is-sage { background: #5ea873; }
+.owa-hud-bar-fill.is-amber { background: #d99b43; }
+
+.owa-hud-counts {
+  padding-top: 6px;
+  border-top: 1px solid rgba(239, 232, 218, 0.1);
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--evo-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Floating Top-Right Mag + Log + Settings Controls */
+.owa-ooze-hud-top-right {
+  position: fixed;
+  top: 54px;
+  right: 16px;
+  z-index: 34;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 6px;
+  pointer-events: auto;
 }
 
-.owa-ooze-mag {
+.owa-hud-mag-pill {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  background: rgba(19, 18, 16, 0.84);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(217, 155, 67, 0.34);
+  border-radius: 4px;
   font-family: var(--evo-font-mono);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--evo-amber);
-  white-space: nowrap;
-}
-
-.owa-ooze-toggle {
-  appearance: none;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 3px;
-  border: 1px solid var(--evo-hairline-strong);
-  background: var(--evo-elevated);
-  color: var(--evo-muted);
-  font-family: var(--evo-font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
-}
-
-.owa-ooze-toggle:hover {
-  color: var(--evo-ink);
-  border-color: rgba(239, 232, 218, 0.42);
-  background: var(--evo-elevated-hover);
-}
-
-.owa-ooze-stage-wrap {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 250px;
-  width: 100%;
-  overflow: hidden;
-  background: #0b110d;
-}
-
-#owa-ooze-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: crosshair;
-}
-
-/* Subtle optical field-microscope corner hairline ticks */
-.owa-ooze-reticle {
-  position: absolute;
-  inset: 12px;
-  pointer-events: none;
-}
-
-.owa-ooze-reticle span {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  border-color: rgba(239, 232, 218, 0.22);
-  border-style: solid;
-  border-width: 0;
-}
-
-.owa-ooze-reticle .r-tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
-.owa-ooze-reticle .r-tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
-.owa-ooze-reticle .r-bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
-.owa-ooze-reticle .r-br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
-
-.owa-ooze-footer {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  pointer-events: none;
-}
-
-.owa-ooze-telemetry {
-  min-width: 0;
-  flex: 1 1 auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--evo-font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  color: rgba(239, 232, 218, 0.78);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
   font-variant-numeric: tabular-nums;
 }
 
-.owa-ooze-hint {
-  flex: 0 1 auto;
-  max-width: 62%;
+.owa-hud-pill-btn {
+  appearance: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(239, 232, 218, 0.2);
+  background: rgba(28, 26, 23, 0.86);
+  backdrop-filter: blur(10px);
+  color: var(--evo-ink);
+  font-family: var(--evo-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.owa-hud-pill-btn:hover,
+.owa-hud-pill-btn.is-on {
+  background: rgba(47, 43, 37, 0.94);
+  border-color: var(--evo-sage);
+  color: #ffffff;
+}
+
+/* Bottom-Center Live Organelle Biology Readout & Controls Hint */
+.owa-ooze-inspect-bar {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  max-width: calc(100vw - 260px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-align: right;
+  pointer-events: none;
   font-family: var(--evo-font-mono);
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.04em;
-  color: rgba(126, 224, 155, 0.88);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-  transition: opacity 220ms ease, color 180ms ease;
+  color: rgba(239, 232, 218, 0.62);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+  transition: color 180ms ease;
 }
 
-.owa-ooze-hint.is-inspect {
-  color: rgba(244, 212, 138, 0.96);
+.owa-ooze-inspect-bar.is-active {
+  color: #f4d386;
+  font-weight: 600;
+}
+
+/* Bottom-Right Camera Zoom Bar */
+.owa-ooze-cam-bar {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  z-index: 36;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(19, 18, 16, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(239, 232, 218, 0.18);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.owa-cam-btn {
+  appearance: none;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--evo-ink);
+  font-family: var(--evo-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.owa-cam-btn + .owa-cam-btn {
+  border-left: 1px solid rgba(239, 232, 218, 0.14);
+}
+
+.owa-cam-btn:hover {
+  background: rgba(239, 232, 218, 0.1);
+}
+
+.owa-cam-btn.is-readout {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--evo-amber);
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Full-Screen Act 1 DOM Layout Transformation ---------- */
+body.owa-ooze-fullscreen #topBar.topBar {
+  z-index: 60 !important;
+}
+
+body.owa-ooze-fullscreen #main.main {
+  position: fixed !important;
+  top: 40px !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 25 !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+
+body.owa-ooze-fullscreen #main > .columns {
+  background: transparent !important;
+  pointer-events: none !important;
+}
+
+body.owa-ooze-fullscreen .leftColumn {
+  display: none !important;
+}
+
+body.owa-ooze-fullscreen #queueColumn {
+  display: none !important;
+}
+
+body.owa-ooze-fullscreen.owa-ooze-log-open #queueColumn {
+  display: block !important;
+  position: fixed !important;
+  top: 90px !important;
+  right: 16px !important;
+  bottom: 58px !important;
+  width: 310px !important;
+  height: auto !important;
+  z-index: 42 !important;
+  pointer-events: auto !important;
+  background: rgba(19, 18, 16, 0.90) !important;
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--evo-hairline-strong) !important;
+  border-radius: 4px !important;
+  padding: 10px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+body.owa-ooze-fullscreen #mainColumn {
+  background: transparent !important;
+  pointer-events: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  width: 100% !important;
+  max-width: none !important;
+  flex: 1 1 100% !important;
+}
+
+/* Guided Onboarding Strip floats cleanly at top-center between HUD cards (guaranteed zero overlap at 1120px+) */
+body.owa-ooze-fullscreen .owa-guide-bar {
+  position: fixed !important;
+  top: 48px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 33 !important;
+  margin: 0 !important;
+  width: min(540px, calc(100vw - 656px)) !important;
+  min-width: 280px !important;
+  padding: 6px 11px !important;
+  background: rgba(19, 18, 16, 0.84) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto !important;
+}
+
+body.owa-ooze-fullscreen .owa-guide-text {
+  font-size: 12px !important;
+  line-height: 1.32 !important;
+}
+
+/* Hide redundant Evolve/Settings tab strip in full-screen ooze mode */
+body.owa-ooze-fullscreen #mainColumn .b-tabs .tabs {
+  display: none !important;
+}
+
+body.owa-ooze-fullscreen #mainColumn .b-tabs,
+body.owa-ooze-fullscreen #mainColumn .b-tabs .tab-content,
+body.owa-ooze-fullscreen #mainColumn .b-tabs .tab-item,
+body.owa-ooze-fullscreen #mainColumn > div {
+  pointer-events: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+/* Floating Bottom-Center Action Dock over the full-screen 3D ooze! */
+body.owa-ooze-fullscreen #evolution {
+  position: fixed !important;
+  top: auto !important;
+  bottom: 34px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  z-index: 35 !important;
+  pointer-events: auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 8px !important;
+  max-width: min(920px, calc(100vw - 260px)) !important;
+  width: max-content !important;
+  padding: 8px 10px !important;
+  background: rgba(17, 17, 15, 0.80) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(239, 232, 218, 0.16) !important;
+  border-radius: 5px !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+body.owa-ooze-fullscreen #evolution .action {
+  margin: 0 !important;
+  width: auto !important;
+  min-width: 124px !important;
+}
+
+body.owa-ooze-fullscreen #evolution .action .button {
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  width: 100% !important;
+}
+
+@media (max-width: 1060px) {
+  body.owa-ooze-fullscreen .owa-guide-bar {
+    display: none !important;
+  }
 }
 
 @media (max-height: 670px) {
-  .owa-ooze-panel {
-    min-height: 240px;
-    margin-top: 8px;
+  .owa-ooze-hud-top-left {
+    top: 48px;
+    left: 12px;
+    width: 204px;
   }
-  .owa-ooze-stage-wrap {
-    min-height: 204px;
+  .owa-ooze-hud-top-right {
+    top: 48px;
+    right: 12px;
   }
-  .owa-ooze-sub,
-  .owa-ooze-sep {
-    display: none;
+  body.owa-ooze-fullscreen .owa-guide-bar {
+    top: 48px !important;
+    padding: 6px 10px !important;
   }
+  body.owa-ooze-fullscreen #evolution {
+    bottom: 30px !important;
+    padding: 6px 8px !important;
+    gap: 6px !important;
+  }
+  body.owa-ooze-fullscreen #evolution .action {
+    min-width: 108px !important;
+  }
+}
+
+body.owa-ooze-fullscreen #popper,
+body.owa-ooze-fullscreen .popper {
+  z-index: 700 !important;
+  pointer-events: none !important;
 }
