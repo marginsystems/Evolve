@@ -255,8 +255,25 @@ html.dark .popper,
 #mainColumn {
   background: var(--evo-bg) !important;
   height: 100% !important;
-  padding: 12px 20px 20px 20px !important;
+  padding: 12px 20px 14px 20px !important;
   overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+#mainColumn > .b-tabs {
+  flex-shrink: 0;
+}
+
+#mainColumn > .b-tabs .tab-content {
+  padding-bottom: 6px !important;
+  overflow: visible !important;
+}
+
+#evolution {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
 }
 
 #queueColumn {
@@ -844,5 +861,219 @@ html.dark .action.owa-guide-focus .button,
   }
   .owa-bar-btn.is-score span {
     display: inline;
+  }
+}
+
+/* ---------- Live Primordial Ooze Optical Microscope Viewport ---------- */
+
+.owa-ooze-panel {
+  flex: 1 1 auto;
+  min-height: 290px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  background: #0d120e;
+  border: 1px solid var(--evo-hairline-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.owa-ooze-panel.is-collapsed {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.owa-ooze-panel.is-collapsed .owa-ooze-stage-wrap {
+  display: none;
+}
+
+.owa-ooze-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--evo-panel);
+  border-bottom: 1px solid var(--evo-hairline);
+  flex-shrink: 0;
+}
+
+.owa-ooze-panel.is-collapsed .owa-ooze-head {
+  border-bottom: none;
+}
+
+.owa-ooze-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.owa-ooze-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--evo-sage);
+  box-shadow: 0 0 8px rgba(94, 168, 115, 0.7);
+  flex-shrink: 0;
+}
+
+.owa-ooze-stage {
+  font-family: var(--evo-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--evo-ink);
+  white-space: nowrap;
+}
+
+.owa-ooze-sep {
+  color: var(--evo-subtle);
+  flex-shrink: 0;
+}
+
+.owa-ooze-sub {
+  font-family: var(--evo-font-body);
+  font-size: 12px;
+  color: var(--evo-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.owa-ooze-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.owa-ooze-mag {
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--evo-amber);
+  white-space: nowrap;
+}
+
+.owa-ooze-toggle {
+  appearance: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 3px;
+  border: 1px solid var(--evo-hairline-strong);
+  background: var(--evo-elevated);
+  color: var(--evo-muted);
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.owa-ooze-toggle:hover {
+  color: var(--evo-ink);
+  border-color: rgba(239, 232, 218, 0.42);
+  background: var(--evo-elevated-hover);
+}
+
+.owa-ooze-stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 250px;
+  width: 100%;
+  overflow: hidden;
+  background: #0b110d;
+}
+
+#owa-ooze-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+/* Subtle optical field-microscope corner hairline ticks */
+.owa-ooze-reticle {
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+}
+
+.owa-ooze-reticle span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: rgba(239, 232, 218, 0.22);
+  border-style: solid;
+  border-width: 0;
+}
+
+.owa-ooze-reticle .r-tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+.owa-ooze-reticle .r-tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+.owa-ooze-reticle .r-bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+.owa-ooze-reticle .r-br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+
+.owa-ooze-footer {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.owa-ooze-telemetry {
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgba(239, 232, 218, 0.78);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-ooze-hint {
+  flex: 0 1 auto;
+  max-width: 62%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(126, 224, 155, 0.88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  transition: opacity 220ms ease, color 180ms ease;
+}
+
+.owa-ooze-hint.is-inspect {
+  color: rgba(244, 212, 138, 0.96);
+}
+
+@media (max-height: 670px) {
+  .owa-ooze-panel {
+    min-height: 240px;
+    margin-top: 8px;
+  }
+  .owa-ooze-stage-wrap {
+    min-height: 204px;
+  }
+  .owa-ooze-sub,
+  .owa-ooze-sep {
+    display: none;
   }
 }

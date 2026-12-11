@@ -292,18 +292,48 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const cells = [];
-    for (let i = 0; i < 18; i++) {
-      const isHero = i < 4;
-      cells.push({
-        rx: isHero ? 0.58 + (i % 2) * 0.18 + Math.random() * 0.08 : 0.44 + Math.random() * 0.54,
-        ry: isHero ? 0.28 + Math.floor(i / 2) * 0.34 + Math.random() * 0.08 : 0.08 + Math.random() * 0.84,
-        radius: isHero ? 44 + Math.random() * 28 : 11 + Math.random() * 22,
-        vx: (Math.random() - 0.5) * 0.00018,
-        vy: (Math.random() - 0.5) * 0.00018,
+    const titleSprites = {};
+    const spriteFiles = {
+      bg: "ooze_bg.webp",
+      memBack: "membrane_back.webp",
+      memFront: "membrane_front.webp",
+      nucleus: "nucleus.webp",
+      er: "er_reticulum.webp",
+      mitoA: "mito_a.webp",
+      mitoB: "mito_b.webp",
+      golgi: "golgi.webp",
+      vesA: "vesicle_a.webp",
+      vesB: "vesicle_b.webp",
+      daughter: "daughter_cell.webp",
+      rnaA: "rna_a.webp",
+      dna0: "dna_f0.webp",
+      dna1: "dna_f1.webp",
+      dna2: "dna_f2.webp",
+      dna3: "dna_f3.webp",
+      dna4: "dna_f4.webp",
+      dna5: "dna_f5.webp",
+      dna6: "dna_f6.webp",
+      dna7: "dna_f7.webp",
+    };
+    for (const [k, f] of Object.entries(spriteFiles)) {
+      const im = new Image();
+      im.decoding = "async";
+      im.onload = () => {
+        titleSprites[k] = im;
+      };
+      im.src = "evolve/assets/bio/" + f;
+    }
+
+    const motes = [];
+    for (let i = 0; i < 38; i++) {
+      motes.push({
+        rx: 0.36 + Math.random() * 0.64,
+        ry: Math.random(),
+        vx: (Math.random() - 0.5) * 0.00022,
+        vy: (Math.random() - 0.5) * 0.00022,
+        r: 1.5 + Math.random() * 4.2,
         phase: Math.random() * Math.PI * 2,
         tone: i % 3 === 0 ? "amber" : "sage",
-        isHero,
       });
     }
 
@@ -318,115 +348,132 @@
     resize();
     window.addEventListener("resize", resize);
 
+    const drawCentered = (img, x, y, dw, dh, rot = 0, alpha = 1) => {
+      if (!img) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+      ctx.restore();
+    };
+
     let t = 0;
     const draw = () => {
       if (!titleVisible) {
         canvasRaf = null;
         return;
       }
-      t += 0.014;
+      t += 0.016;
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const sprites = titleSprites;
 
-      ctx.fillStyle = "#161513";
-      ctx.fillRect(0, 0, w, h);
-
-      // Delicate specimen grid lines in warm stone
-      ctx.strokeStyle = "rgba(239, 232, 218, 0.035)";
-      ctx.lineWidth = 1;
-      const step = 64;
-      ctx.beginPath();
-      for (let x = step; x < w; x += step) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-      }
-      for (let y = step; y < h; y += step) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-      }
-      ctx.stroke();
-
-      // Delicate connecting filaments between nearby cells
-      for (let i = 0; i < cells.length; i++) {
-        const a = cells[i];
-        a.rx += a.vx;
-        a.ry += a.vy;
-        if (a.rx < 0.42 || a.rx > 0.96) a.vx *= -1;
-        if (a.ry < 0.06 || a.ry > 0.94) a.vy *= -1;
-      }
-
-      for (let i = 0; i < cells.length; i++) {
-        const a = cells[i];
-        const ax = a.rx * w;
-        const ay = a.ry * h;
-        for (let j = i + 1; j < cells.length; j++) {
-          const b = cells[j];
-          const bx = b.rx * w;
-          const by = b.ry * h;
-          const dist = Math.hypot(ax - bx, ay - by);
-          if (dist < 175) {
-            ctx.strokeStyle = `rgba(94, 168, 115, ${(1 - dist / 175) * 0.16})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(ax, ay);
-            ctx.lineTo(bx, by);
-            ctx.stroke();
-          }
-        }
-      }
-
-      // Draw organic botanical cells with membranes & nuclei
-      for (const c of cells) {
-        const cx = c.rx * w;
-        const cy = c.ry * h;
-        const pulse = 1 + Math.sin(t + c.phase) * 0.05;
-        const r = c.radius * pulse;
-        const isAmber = c.tone === "amber";
-
-        // Outer membrane
-        ctx.fillStyle = isAmber ? "rgba(217, 155, 67, 0.08)" : "rgba(94, 168, 115, 0.09)";
-        ctx.strokeStyle = isAmber ? "rgba(217, 155, 67, 0.34)" : "rgba(94, 168, 115, 0.36)";
-        ctx.lineWidth = c.isHero ? 1.6 : 1.1;
-
-        ctx.beginPath();
-        const pts = 24;
-        for (let k = 0; k <= pts; k++) {
-          const ang = (k / pts) * Math.PI * 2;
-          const wobble = 1 + Math.sin(ang * 3 + t * 0.9 + c.phase) * 0.06;
-          const px = cx + Math.cos(ang) * r * wobble;
-          const py = cy + Math.sin(ang) * r * wobble;
-          if (k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Inner organelles / nucleus for hero cells
-        if (c.isHero) {
-          ctx.fillStyle = isAmber ? "rgba(217, 155, 67, 0.22)" : "rgba(94, 168, 115, 0.24)";
-          ctx.strokeStyle = isAmber ? "rgba(217, 155, 67, 0.55)" : "rgba(94, 168, 115, 0.55)";
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.arc(cx + Math.cos(t * 0.6 + c.phase) * 5, cy + Math.sin(t * 0.6 + c.phase) * 4, r * 0.34, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
-          // Tiny orbiting mitochondria dots
-          for (let m = 0; m < 3; m++) {
-            const ma = t * 0.7 + c.phase + (m * Math.PI * 2) / 3;
-            ctx.fillStyle = "rgba(239, 232, 218, 0.35)";
-            ctx.beginPath();
-            ctx.arc(cx + Math.cos(ma) * r * 0.64, cy + Math.sin(ma) * r * 0.64, 2.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
+      // Deep hydrothermal ooze Cycles plate
+      if (sprites.bg) {
+        const bgAspect = sprites.bg.width / sprites.bg.height;
+        const viewAspect = w / h;
+        let bw, bh;
+        if (viewAspect > bgAspect) {
+          bw = w * 1.06;
+          bh = bw / bgAspect;
         } else {
-          ctx.fillStyle = isAmber ? "rgba(217, 155, 67, 0.4)" : "rgba(94, 168, 115, 0.4)";
-          ctx.beginPath();
-          ctx.arc(cx, cy, Math.max(2, r * 0.22), 0, Math.PI * 2);
-          ctx.fill();
+          bh = h * 1.06;
+          bw = bh * bgAspect;
         }
+        ctx.drawImage(sprites.bg, (w - bw) * 0.5 + Math.sin(t * 0.25) * 10, (h - bh) * 0.5 + Math.cos(t * 0.2) * 7, bw, bh);
+      } else {
+        ctx.fillStyle = "#121612";
+        ctx.fillRect(0, 0, w, h);
       }
+
+      // Ambient drifting bokeh motes
+      for (const m of motes) {
+        m.rx += m.vx;
+        m.ry += m.vy;
+        if (m.rx < 0.34) m.rx = 1.0;
+        if (m.rx > 1.0) m.rx = 0.34;
+        if (m.ry < 0) m.ry = 1.0;
+        if (m.ry > 1.0) m.ry = 0;
+        const a = 0.14 + 0.14 * Math.sin(t * 1.3 + m.phase);
+        ctx.fillStyle = m.tone === "amber" ? `rgba(232, 184, 104, ${a})` : `rgba(126, 214, 152, ${a})`;
+        ctx.beginPath();
+        ctx.arc(m.rx * w, m.ry * h, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hero Cycles Eukaryotic Cell floating on the right half of the editorial canvas
+      const cx = w * 0.72 + Math.sin(t * 0.45) * 8;
+      const cy = h * 0.50 + Math.cos(t * 0.38) * 6;
+      const cellR = Math.min(w * 0.23, h * 0.37);
+      const bx = 1 + Math.sin(t * 1.2) * 0.022;
+      const by = 1 - Math.sin(t * 1.2) * 0.018;
+
+      // Grounded soft shadow on hydrothermal substrate
+      const sh = ctx.createRadialGradient(cx + 18, cy + 24, cellR * 0.15, cx + 18, cy + 24, cellR * 1.32);
+      sh.addColorStop(0, "rgba(2, 5, 3, 0.68)");
+      sh.addColorStop(0.65, "rgba(3, 6, 4, 0.32)");
+      sh.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = sh;
+      ctx.beginPath();
+      ctx.ellipse(cx + 18, cy + 24, cellR * 1.25 * bx, cellR * 1.15 * by, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Orbiting sister blastomere cells in background depth
+      const d1x = cx - cellR * 1.14;
+      const d1y = cy - cellR * 0.86 + Math.sin(t * 0.8) * 6;
+      const d2x = cx + cellR * 0.96;
+      const d2y = cy + cellR * 0.92 + Math.cos(t * 0.7) * 5;
+      drawCentered(sprites.daughter, d1x, d1y, cellR * 0.92, cellR * 0.92, Math.sin(t * 0.3) * 0.2, 0.88);
+      drawCentered(sprites.daughter, d2x, d2y, cellR * 0.78, cellR * 0.78, -Math.cos(t * 0.28) * 0.2, 0.84);
+
+      // Ambient drifting RNA & spinning 3D DNA outside
+      const fFloat = (t * 4.5) % 8;
+      const f0 = Math.floor(fFloat);
+      const f1 = (f0 + 1) % 8;
+      const fBlend = fFloat - f0;
+      const dnaX = cx + cellR * 1.05;
+      const dnaY = cy - cellR * 0.76 + Math.sin(t * 1.1) * 5;
+      drawCentered(sprites["dna" + f0], dnaX, dnaY, cellR * 0.56, cellR * 0.56, -0.35 + Math.sin(t * 0.3) * 0.12, 0.92 * (1 - fBlend * 0.45));
+      drawCentered(sprites["dna" + f1], dnaX, dnaY, cellR * 0.56, cellR * 0.56, -0.35 + Math.sin(t * 0.3) * 0.12, 0.92 * fBlend);
+      drawCentered(sprites.rnaA, cx - cellR * 1.08, cy + cellR * 0.76, cellR * 0.44, cellR * 0.44, t * 0.18, 0.84);
+
+      // Back Membrane
+      const memD = cellR * 2.58;
+      drawCentered(sprites.memBack, cx, cy, memD * bx, memD * by, Math.sin(t * 0.22) * 0.04, 0.98);
+
+      // Rough ER
+      drawCentered(sprites.er, cx, cy, cellR * 1.52 * bx, cellR * 1.52 * by, t * 0.05, 0.92);
+
+      // Orbiting Golgi, Vesicles, Mitochondria
+      const orgAngles = [0.6, 2.3, 4.1];
+      const orgSprites = [sprites.golgi, sprites.vesA, sprites.vesB];
+      for (let i = 0; i < 3; i++) {
+        const a = orgAngles[i] + t * (i % 2 === 0 ? 0.14 : -0.12);
+        const r = cellR * 0.62;
+        const sz = cellR * (i === 0 ? 0.44 : 0.34);
+        drawCentered(orgSprites[i], cx + Math.cos(a) * r * bx, cy + Math.sin(a) * r * 0.92 * by, sz, sz, a * 0.6, 0.95);
+      }
+      for (let m = 0; m < 3; m++) {
+        const a = m * ((Math.PI * 2) / 3) + 1.2 - t * 0.15;
+        const r = cellR * 0.58;
+        drawCentered(
+          m % 2 === 0 ? sprites.mitoA : sprites.mitoB,
+          cx + Math.cos(a) * r * bx,
+          cy + Math.sin(a) * r * 0.92 * by,
+          cellR * 0.46,
+          cellR * 0.46,
+          a + Math.PI * 0.5,
+          0.98
+        );
+      }
+
+      // Hero Nucleus
+      const np = 1 + Math.sin(t * 1.6) * 0.02;
+      drawCentered(sprites.nucleus, cx, cy, cellR * 0.92 * np, cellR * 0.92 * np, t * 0.04, 0.98);
+
+      // Front Velvet Glass-Lipid Dome
+      drawCentered(sprites.memFront, cx, cy, memD * bx, memD * by, Math.sin(t * 0.22) * 0.04, 0.90);
 
       canvasRaf = requestAnimationFrame(draw);
     };
