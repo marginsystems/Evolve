@@ -18,24 +18,163 @@ const hash1 = (n) => {
 };
 
 const BIO_NOTES = {
-  nucleus: "NUCLEUS · Recessed nuclear pores, chromatin & nucleolus synthesizing DNA",
-  mito: "MITOCHONDRION · Folded inner cristae generating ATP energy",
-  chloro: "CHLOROPLAST · Stacked thylakoid grana harvesting light energy",
-  golgi: "GOLGI APPARATUS · Stacked cisternae sorting & cycling RNA",
-  vesicle: "SECRETORY VESICLE · Translucent lipid vacuole & enzyme core",
-  er: "ROUGH ER · Ribosome-studded cisternae expanding genetic capacity",
-  dna: "B-DNA DOUBLE HELIX · Antiparallel base-paired genetic polymer",
-  rna: "RNA STRAND · Active single-stranded ribonucleotide molecule",
-  daughter: "BLASTOMERE · Mitotic daughter cell in developing colony",
-  membrane: "PHOSPHOLIPID BILAYER · Selective undulating double membrane",
+  nucleus: "NUCLEUS · Click to inspect · Recessed pores, chromatin & nucleolus synthesizing DNA",
+  mito: "MITOCHONDRION · Click to inspect · Folded inner cristae generating ATP energy",
+  chloro: "CHLOROPLAST · Click to inspect · Stacked thylakoid grana harvesting light energy",
+  golgi: "GOLGI APPARATUS · Click to inspect · Stacked cisternae sorting & cycling RNA",
+  vesicle: "SECRETORY VESICLE · Click to inspect · Translucent lipid vacuole & enzyme core",
+  er: "ROUGH ER · Click to inspect · Ribosome-studded cisternae expanding genetic capacity",
+  dna: "B-DNA DOUBLE HELIX · Click to inspect · Antiparallel base-paired genetic polymer",
+  rna: "RNA STRAND · Click to inspect · Single-stranded ribonucleotide molecule",
+  daughter: "BLASTOMERE · Click to inspect · Mitotic daughter cell in developing colony",
+  membrane: "PHOSPHOLIPID BILAYER · Click to inspect · Selective undulating double membrane",
   nutrient: "HYDROTHERMAL NUTRIENT · Click to absorb +1 RNA into your cell",
 };
 
+function getBioDetails(kind, s, availNutrients, maxPool) {
+  const rateFmt = (v) => (v === 0 ? "0/s" : `${v > 0 ? "+" : ""}${v.toFixed(v % 1 ? 1 : 0)}/s`);
+  switch (kind) {
+    case "rna":
+      return {
+        kicker: "NUCLEIC ACID · INTRACELLULAR",
+        title: "RNA Strand",
+        accent: "sage",
+        desc: "Single-stranded ribonucleic acid polymer folded from hydrothermal nucleotides. Serves as both the earliest genetic messenger and catalyst for cellular assembly.",
+        stats: [
+          ["Stored", `${s.rna} / ${s.rnaMax}`],
+          ["Generation", rateFmt(s.rnaRate)],
+        ],
+        foot: "Used to Form DNA (2 RNA → 1 DNA), expand Membranes, and grow Organelles.",
+      };
+    case "dna":
+      return {
+        kicker: "GENETIC POLYMER · DOUBLE HELIX",
+        title: "B-DNA Double Helix",
+        accent: "amber",
+        desc: "Antiparallel twin sugar-phosphate backbones linked by complementary base pairs. Stores stable hereditary blueprints required for complex cellular structures.",
+        stats: [
+          ["Stored", `${s.dna} / ${s.dnaMax}`],
+          ["Transcription", rateFmt(s.dnaRate)],
+        ],
+        foot: "Unlocks Organelles, Nucleus, Eukaryotic Cell, Mitochondria, and Sexual Reproduction.",
+      };
+    case "membrane":
+      return {
+        kicker: "CELL ENVELOPE · BILAYER",
+        title: "Phospholipid Bilayer",
+        accent: "sage",
+        desc: "Amphipathic double lipid leaflet separating your cytoplasm from the hydrothermal ocean while selectively absorbing nucleotides via endocytosis.",
+        stats: [
+          ["Membranes", `×${s.membranes}`],
+          ["RNA Cap Bonus", `+${s.membranes * 5} RNA`],
+        ],
+        foot: "Each Membrane expands cell volume and raises maximum RNA storage capacity by +5.",
+      };
+    case "golgi":
+      return {
+        kicker: "ORGANELLE · BIOSYNTHESIS",
+        title: "Golgi Apparatus",
+        accent: "amber",
+        desc: "Curved stack of flattened membrane cisternae that sorts, modifies, and packages enzymatic cargo into budding vesicles across the cytoplasm.",
+        stats: [
+          ["Organelles", `×${s.organelles}`],
+          ["Auto RNA", rateFmt(s.rnaRate)],
+        ],
+        foot: "Part of your Organelle network automatically synthesizing RNA every second.",
+      };
+    case "vesicle":
+      return {
+        kicker: "ORGANELLE · TRANSPORT VACUOLE",
+        title: "Secretory Vesicle",
+        accent: "sage",
+        desc: "Translucent lipid-bound compartment carrying catalytic ribozymes and precursors that continuously replenish intracellular RNA.",
+        stats: [
+          ["Organelles", `×${s.organelles}`],
+          ["Auto RNA", rateFmt(s.rnaRate)],
+        ],
+        foot: "Build 2+ Organelles to unlock the Nucleus and automate DNA synthesis.",
+      };
+    case "nucleus":
+      return {
+        kicker: "ORGANELLE · GENETIC VAULT",
+        title: "Cell Nucleus",
+        accent: "amber",
+        desc: "Double-membraned envelope pierced by nuclear pore complexes housing coiled chromatin fibers and a dense amber nucleolus.",
+        stats: [
+          ["Nuclei", `×${s.nucleus}`],
+          ["DNA Output", rateFmt(s.dnaRate)],
+        ],
+        foot: "Automatically transcribes DNA from RNA and unlocks Eukaryotic Cell architecture.",
+      };
+    case "er":
+      return {
+        kicker: "ORGANELLE · RIBOSOMAL LABYRINTH",
+        title: "Rough Endoplasmic Reticulum",
+        accent: "sage",
+        desc: "Concentric tubular cisternae studded with golden ribosomes wrapping the nuclear envelope to translate complex proteins and expand genetic storage.",
+        stats: [
+          ["Eukaryotic Cells", `×${s.eukaryotic}`],
+          ["DNA Capacity", `${s.dnaMax}`],
+        ],
+        foot: "Dramatically increases RNA & DNA storage ceilings and unlocks Mitochondria.",
+      };
+    case "mito":
+      return {
+        kicker: "ORGANELLE · BIOENERGETICS",
+        title: "Mitochondrion",
+        accent: "terracotta",
+        desc: "Endosymbiotic powerhouse whose deeply folded inner cristae drive oxidative phosphorylation, releasing golden ATP bursts across the cytoplasm.",
+        stats: [
+          ["Mitochondria", `×${s.mitochondria}`],
+          ["Metabolism", `+${s.mitochondria * 20}% boost`],
+        ],
+        foot: "Accelerates cellular replication and powers the leap toward multicellular life.",
+      };
+    case "chloro":
+      return {
+        kicker: "ORGANELLE · PHOTOSYNTHESIS",
+        title: "Chloroplast",
+        accent: "sage",
+        desc: "Chlorophyll-rich plastid packed with stacked thylakoid grana disks that capture hydrothermal and solar photons to synthesize organic fuel.",
+        stats: [
+          ["Kingdom", "Plantae"],
+          ["Evo Tier", `Tier ${s.evoTier}`],
+        ],
+        foot: "Signature adaptation of the Plant evolutionary branch.",
+      };
+    case "daughter":
+      return {
+        kicker: "COLONY · MITOTIC CLEAVAGE",
+        title: "Daughter Blastomere",
+        accent: "sage",
+        desc: "Divided sister cell tethered to the mother cell by a concave cytoplasmic bridge, sharing nutrients and signals across the nascent multicellular colony.",
+        stats: [
+          ["Colony Stage", s.evoTier >= 4 ? "Multicellular Blastula" : "Mitotic Diploid"],
+          ["Evo Tier", `Tier ${s.evoTier}`],
+        ],
+        foot: "Advance further in the Evolution dock to establish your sentient species.",
+      };
+    default:
+      return {
+        kicker: "EXTRACELLULAR · HYDROTHERMAL",
+        title: "Hydrothermal Nutrient",
+        accent: "sage",
+        desc: "Mineral-rich ribonucleotide droplet rising from the volcanic seabed vents. Click any glowing droplet to draw it through your membrane.",
+        stats: [
+          ["Vent Pool", `${availNutrients} / ${maxPool}`],
+          ["Yield", "+1 RNA"],
+        ],
+        foot: "Hydrothermal vents erupt every 3.0s to replenish up to +4 fresh nutrients.",
+      };
+  }
+}
+
+// Exact world-space alignment with the 4 glowing Cycles volcanic vent calderas on the 22.4×12.6 seabed!
 const VENT_POSITIONS = [
-  new THREE.Vector3(-6.4, 2.9, -2.9),
-  new THREE.Vector3(-6.1, -2.8, -2.9),
-  new THREE.Vector3(6.3, 2.7, -2.9),
-  new THREE.Vector3(6.5, -2.6, -2.9),
+  new THREE.Vector3(-9.05, 4.35, -3.2),
+  new THREE.Vector3(-8.70, -4.22, -3.2),
+  new THREE.Vector3(8.95, 4.10, -3.2),
+  new THREE.Vector3(9.20, -3.96, -3.2),
 ];
 
 const getEvolveGlobal = () => {
@@ -803,15 +942,15 @@ function createCausticsMaterial() {
 }
 
 function createBokehField() {
-  const count = 240;
+  const count = 340;
   const positions = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
   const phases = new Float32Array(count);
   const hues = new Float32Array(count);
 
   for (let i = 0; i < count; i++) {
-    positions[i * 3] = (hash1(i * 3.1 + 1) - 0.5) * 26;
-    positions[i * 3 + 1] = (hash1(i * 5.3 + 2) - 0.5) * 18;
+    positions[i * 3] = (hash1(i * 3.1 + 1) - 0.5) * 46;
+    positions[i * 3 + 1] = (hash1(i * 5.3 + 2) - 0.5) * 32;
     positions[i * 3 + 2] = (hash1(i * 7.7 + 3) - 0.5) * 8.2;
     sizes[i] = 0.52 + hash1(i * 11.9) * 1.4;
     phases[i] = hash1(i * 17.3) * Math.PI * 2;
@@ -1096,6 +1235,7 @@ function createMitochondrionGroup() {
 
 function createGolgiGroup(bumpTex) {
   const group = new THREE.Group();
+  group.userData.bioKind = "golgi";
   const mat = new THREE.MeshPhysicalMaterial({
     color: 0xd69d42,
     emissive: 0x7a5012,
@@ -1139,6 +1279,7 @@ function createGolgiGroup(bumpTex) {
 
 function createVesicleGroup(isAmber = false) {
   const group = new THREE.Group();
+  group.userData.bioKind = "vesicle";
   const granMat = new THREE.MeshPhysicalMaterial({
     color: isAmber ? 0xf5ad44 : 0x4ae08d,
     emissive: isAmber ? 0xa86210 : 0x1e7d48,
@@ -1173,6 +1314,7 @@ function createVesicleGroup(isAmber = false) {
 
 function createChloroplastGroup() {
   const group = new THREE.Group();
+  group.userData.bioKind = "chloro";
   const diskMat = new THREE.MeshPhysicalMaterial({
     color: 0x22bf58,
     emissive: 0x128238,
@@ -1212,6 +1354,7 @@ function createChloroplastGroup() {
 
 function createDaughterCellGroup() {
   const group = new THREE.Group();
+  group.userData.bioKind = "daughter";
   const nuc = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.32, 3),
     createMembraneMaterial({
@@ -1357,11 +1500,8 @@ class OozeMicroscope3D {
     this.lastPtr = { x: 0, y: 0 };
     this.ndc = new THREE.Vector2(-10, -10);
     this.pointerInside = false;
-    this.cursorWorld = new THREE.Vector3();
-    this.prevCursorWorld = new THREE.Vector3();
-    this.cursorVel = new THREE.Vector3();
-    this.hasCursorWorld = false;
     this.hoveredBioKind = null;
+    this.inspectedKind = null;
     this.raycaster = new THREE.Raycaster();
     this.dummy = new THREE.Object3D();
     this._tmpPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -1439,7 +1579,20 @@ class OozeMicroscope3D {
         <button type="button" class="owa-hud-pill-btn" id="owa-hud-settings-btn" title="Open Settings">Settings</button>
       </div>
 
-      <div class="owa-ooze-inspect-bar" id="owa-ooze-inspect">Drag: Pan · Scroll: Zoom · Right-Drag: 3D Tilt · Click nutrients to absorb RNA</div>
+      <div class="owa-ooze-inspect-bar" id="owa-ooze-inspect">Drag: Pan Ooze · Scroll: Zoom · Right-Drag: 3D Tilt · Click items to inspect · Click nutrients: +RNA</div>
+
+      <div class="owa-bio-popover" id="owa-bio-popover" role="dialog" aria-live="polite">
+        <div class="owa-bio-pop-head">
+          <div>
+            <div class="owa-bio-pop-kicker" id="owa-pop-kicker"></div>
+            <div class="owa-bio-pop-title" id="owa-pop-title"></div>
+          </div>
+          <button type="button" class="owa-bio-pop-close" id="owa-pop-close" aria-label="Close inspector">×</button>
+        </div>
+        <div class="owa-bio-pop-desc" id="owa-pop-desc"></div>
+        <div class="owa-bio-pop-stats" id="owa-pop-stats"></div>
+        <div class="owa-bio-pop-foot" id="owa-pop-foot"></div>
+      </div>
 
       <div class="owa-ooze-cam-bar">
         <button type="button" class="owa-cam-btn" id="owa-cam-out" title="Zoom out (−)">−</button>
@@ -1469,6 +1622,61 @@ class OozeMicroscope3D {
     this.camResetBtn = shell.querySelector("#owa-cam-reset");
     this.logBtn = shell.querySelector("#owa-hud-log-btn");
     this.settingsBtn = shell.querySelector("#owa-hud-settings-btn");
+
+    this.popoverEl = shell.querySelector("#owa-bio-popover");
+    this.popKickerEl = shell.querySelector("#owa-pop-kicker");
+    this.popTitleEl = shell.querySelector("#owa-pop-title");
+    this.popDescEl = shell.querySelector("#owa-pop-desc");
+    this.popStatsEl = shell.querySelector("#owa-pop-stats");
+    this.popFootEl = shell.querySelector("#owa-pop-foot");
+    shell.querySelector("#owa-pop-close")?.addEventListener("click", () => this.closeBioPopover());
+  }
+
+  showBioPopover(kind, clientX, clientY) {
+    if (!this.popoverEl) return;
+    this.inspectedKind = kind;
+    this.refreshBioPopover();
+
+    this.popoverEl.classList.add("is-open");
+    const popW = this.popoverEl.offsetWidth || 292;
+    const popH = this.popoverEl.offsetHeight || 195;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // Position crisply near the clicked biological structure, clamped away from HUD bars
+    let left = clientX + 18;
+    if (left + popW > vw - 16) left = clientX - popW - 18;
+    left = clamp(left, 16, Math.max(16, vw - popW - 16));
+
+    let top = clientY - popH * 0.42;
+    top = clamp(top, 56, Math.max(56, vh - popH - 108));
+
+    this.popoverEl.style.left = `${Math.round(left)}px`;
+    this.popoverEl.style.top = `${Math.round(top)}px`;
+  }
+
+  refreshBioPopover() {
+    if (!this.inspectedKind || !this.popoverEl) return;
+    const info = getBioDetails(this.inspectedKind, this.state, this.getAvailableNutrientCount(), this.MAX_VENT_POOL);
+    this.popoverEl.classList.remove("is-amber", "is-terracotta");
+    if (info.accent === "amber") this.popoverEl.classList.add("is-amber");
+    else if (info.accent === "terracotta") this.popoverEl.classList.add("is-terracotta");
+
+    this.popKickerEl.textContent = info.kicker;
+    this.popTitleEl.textContent = info.title;
+    this.popDescEl.textContent = info.desc;
+    this.popStatsEl.innerHTML = info.stats
+      .map(
+        ([k, v]) =>
+          `<div class="owa-bio-pop-stat"><span class="owa-bio-pop-stat-lbl">${k}</span><span class="owa-bio-pop-stat-val">${v}</span></div>`
+      )
+      .join("");
+    this.popFootEl.textContent = info.foot;
+  }
+
+  closeBioPopover() {
+    this.inspectedKind = null;
+    if (this.popoverEl) this.popoverEl.classList.remove("is-open");
   }
 
   initThree() {
@@ -1525,7 +1733,21 @@ class OozeMicroscope3D {
     rimGold.position.set(-4.5, 4.5, 2.6);
     this.scene.add(rimGold);
 
-    // 1. BLENDER CYCLES 4.4.3 RAYTRACED VOLCANIC MINERAL SEABED (seamless radial fade into abyss — ZERO box edges at any zoom!)
+    // 0. INFINITE SEAMLESS ABYSSAL VOLCANIC MINERAL FLOOR (spans full pan/zoom range cleanly!)
+    const abyssFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(76, 52),
+      new THREE.MeshStandardMaterial({
+        color: 0x09140d,
+        roughness: 0.94,
+        metalness: 0.04,
+        bumpMap: this.bumpTex,
+        bumpScale: 0.08,
+      })
+    );
+    abyssFloor.position.set(0, 0, -3.94);
+    this.scene.add(abyssFloor);
+
+    // 1. BLENDER CYCLES 4.4.3 RAYTRACED VOLCANIC BASIN (exact 16:9 22.4×12.6 aligned to the 4 hydrothermal vent calderas!)
     const seabedTex = this.texLoader.load("evolve/assets/bio/seabed_cycles.webp");
     seabedTex.colorSpace = THREE.SRGBColorSpace;
     seabedTex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
@@ -1538,34 +1760,34 @@ class OozeMicroscope3D {
         uniform sampler2D tMap;
         varying vec2 vUv;
         void main() {
-          vec3 tex = texture2D(tMap, vUv).rgb * 1.12;
-          vec2 edge = smoothstep(vec2(0.0), vec2(0.16), vUv) * smoothstep(vec2(1.0), vec2(0.84), vUv);
+          vec3 tex = texture2D(tMap, vUv).rgb * 1.15;
+          vec2 edge = smoothstep(vec2(0.0), vec2(0.14), vUv) * smoothstep(vec2(1.0), vec2(0.86), vUv);
           float fade = edge.x * edge.y;
           gl_FragColor = vec4(tex, fade);
         }
       `,
     });
-    const seabedMesh = new THREE.Mesh(new THREE.PlaneGeometry(29.0, 16.8), seabedMat);
+    const seabedMesh = new THREE.Mesh(new THREE.PlaneGeometry(22.4, 12.6), seabedMat);
     seabedMesh.position.set(0, 0, -3.86);
     this.scene.add(seabedMesh);
 
-    // 2. REAL-TIME 2048px PCF SHADOW RECEIVER OVERLAY (casts live 3D RNA, DNA & Organelle shadows directly onto Cycles seabed!)
+    // 2. REAL-TIME 2048px PCF SHADOW RECEIVER OVERLAY (casts live 3D RNA, DNA & Organelle shadows onto Cycles seabed!)
     const shadowCatcher = new THREE.Mesh(
-      new THREE.PlaneGeometry(36.0, 22.0),
+      new THREE.PlaneGeometry(58.0, 38.0),
       new THREE.ShadowMaterial({ color: 0x010704, opacity: 0.50 })
     );
     shadowCatcher.position.set(0, 0, -3.82);
     shadowCatcher.receiveShadow = true;
     this.scene.add(shadowCatcher);
 
-    // 3. MOVING CYCLES RAYTRACED SHADOW-PLAY GOBO (drifting diagonal underwater light-and-shadow wave bands!)
+    // 3. MOVING CYCLES RAYTRACED SHADOW-PLAY GOBO (drifting diagonal underwater light-and-shadow wave bands across full world!)
     const goboTex = this.texLoader.load("evolve/assets/bio/caustic_gobo_cycles.webp");
     goboTex.wrapS = THREE.RepeatWrapping;
     goboTex.wrapT = THREE.RepeatWrapping;
-    goboTex.repeat.set(1.8, 1.2);
+    goboTex.repeat.set(3.2, 2.2);
     this.goboTex = goboTex;
     this.goboMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(36.0, 22.0),
+      new THREE.PlaneGeometry(58.0, 38.0),
       new THREE.MeshBasicMaterial({
         map: goboTex,
         transparent: true,
@@ -1579,7 +1801,7 @@ class OozeMicroscope3D {
 
     // 4. SUBTLE ANIMATED GOLDEN-EMERALD HYDROTHERMAL CAUSTICS LAYER
     this.causticsMat = createCausticsMaterial();
-    const caustics = new THREE.Mesh(new THREE.PlaneGeometry(34.0, 20.0), this.causticsMat);
+    const caustics = new THREE.Mesh(new THREE.PlaneGeometry(54.0, 36.0), this.causticsMat);
     caustics.position.z = -3.52;
     this.scene.add(caustics);
 
@@ -1674,11 +1896,11 @@ class OozeMicroscope3D {
 
     this.ventRings = [];
     for (let i = 0; i < VENT_POSITIONS.length; i++) {
-      const mat = this.createEnergyWaveMat(0xf5bd5e, 1.15);
+      const mat = this.createEnergyWaveMat(0xf5bd5e, 1.05);
       const ring = new THREE.Mesh(this.waveQuadGeo, mat);
       ring.position.copy(VENT_POSITIONS[i]);
-      ring.position.z = -3.3;
-      ring.scale.setScalar(2.4);
+      ring.position.z = -3.4;
+      ring.scale.setScalar(1.55);
       ring.userData.pulse = 0;
       this.worldGroup.add(ring);
       this.ventRings.push(ring);
@@ -1855,12 +2077,14 @@ class OozeMicroscope3D {
 
     this.rnaMesh = new THREE.InstancedMesh(buildRnaGeometry(), molMat, this.MAX_RNA);
     this.rnaMesh.castShadow = true;
+    this.rnaMesh.frustumCulled = false;
     this.rnaMesh.count = 0;
     this.rnaMesh.userData.bioKind = "rna";
     this.cellGroup.add(this.rnaMesh);
 
     this.dnaMesh = new THREE.InstancedMesh(buildDnaGeometry(), dnaMat, this.MAX_DNA);
     this.dnaMesh.castShadow = true;
+    this.dnaMesh.frustumCulled = false;
     this.dnaMesh.count = 0;
     this.dnaMesh.userData.bioKind = "dna";
     this.cellGroup.add(this.dnaMesh);
@@ -1949,8 +2173,8 @@ class OozeMicroscope3D {
 
       const isInitiallyActive = i < 16;
       const a = (i / 16) * Math.PI * 2 + hash1(i * 4.3) * 0.35;
-      const dist = 3.85 + hash1(i * 7.9) * 2.65;
-      grp.position.set(Math.cos(a) * dist * 1.26, Math.sin(a) * dist * 0.86, (hash1(i * 11.3) - 0.5) * 1.2);
+      const dist = 2.65 + hash1(i * 7.9) * 1.85;
+      grp.position.set(Math.cos(a) * dist * 1.24, Math.sin(a) * dist * 0.80, (hash1(i * 11.3) - 0.5) * 1.1);
       const baseScale = 0.72 + hash1(i * 13.1) * 0.44;
       grp.scale.setScalar(isInitiallyActive ? baseScale : 0.001);
       grp.visible = isInitiallyActive;
@@ -2379,13 +2603,18 @@ class OozeMicroscope3D {
       } else {
         this.inspectEl.classList.remove("is-active");
         this.inspectEl.textContent =
-          "Drag: Pan  ·  Scroll: Zoom  ·  Right-Drag: 3D Tilt  ·  Click glowing nutrients to absorb RNA";
+          "Drag: Pan Ooze  ·  Scroll: Zoom  ·  Right-Drag: 3D Tilt  ·  Click items to inspect  ·  Click nutrients: +RNA";
       }
     }
+    if (this.inspectedKind) this.refreshBioPopover();
   }
 
   bindEvents() {
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.inspectedKind) this.closeBioPopover();
+    });
 
     this.canvas.addEventListener(
       "wheel",
@@ -2397,7 +2626,14 @@ class OozeMicroscope3D {
       { passive: false }
     );
 
+    const updateNdc = (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
     this.canvas.addEventListener("pointerdown", (e) => {
+      updateNdc(e);
       this.canvas.setPointerCapture(e.pointerId);
       this.dragMode = e.button === 2 || e.shiftKey ? "tilt" : "pan";
       this.dragMoved = 0;
@@ -2406,22 +2642,8 @@ class OozeMicroscope3D {
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      updateNdc(e);
       this.pointerInside = true;
-
-      // Project cursor into world z=0 plane for smooth interactive cytoplasmic fluid wake!
-      this.raycaster.setFromCamera(this.ndc, this.camera);
-      if (this.raycaster.ray.intersectPlane(this._tmpPlane, this._tmpVec)) {
-        const localPt = this.worldGroup.worldToLocal(this._tmpVec.clone());
-        if (this.hasCursorWorld) {
-          this.cursorVel.subVectors(localPt, this.cursorWorld).clampLength(0, 0.85);
-        }
-        this.prevCursorWorld.copy(this.cursorWorld);
-        this.cursorWorld.copy(localPt);
-        this.hasCursorWorld = true;
-      }
 
       if (!this.dragMode) return;
       const dx = e.clientX - this.lastPtr.x;
@@ -2429,28 +2651,31 @@ class OozeMicroscope3D {
       this.lastPtr = { x: e.clientX, y: e.clientY };
       this.dragMoved += Math.hypot(dx, dy);
 
+      if (this.dragMoved > 6 && this.inspectedKind) this.closeBioPopover();
+
       if (this.dragMode === "pan") {
-        const panSpeed = 0.012 / this.camZoom;
-        this.targetPanX = clamp(this.targetPanX + dx * panSpeed, -7.0, 7.0);
-        this.targetPanY = clamp(this.targetPanY - dy * panSpeed, -4.8, 4.8);
+        // Pan the camera smoothly across the ENTIRE ooze (grab-and-drag moves world directly under cursor!)
+        const panSpeed = 0.013 / this.camZoom;
+        this.targetPanX = clamp(this.targetPanX - dx * panSpeed, -8.5, 8.5);
+        this.targetPanY = clamp(this.targetPanY + dy * panSpeed, -5.5, 5.5);
       } else {
-        this.targetTiltY = clamp(this.targetTiltY + dx * 0.006, -0.65, 0.65);
-        this.targetTiltX = clamp(this.targetTiltX + dy * 0.006, -0.58, 0.58);
+        this.targetTiltY = clamp(this.targetTiltY - dx * 0.006, -0.62, 0.62);
+        this.targetTiltX = clamp(this.targetTiltX + dy * 0.006, -0.55, 0.55);
       }
     });
 
     this.canvas.addEventListener("pointerup", (e) => {
+      updateNdc(e);
       const wasQuickTap = this.dragMoved < 6 && e.button === 0;
       this.dragMode = null;
       this.canvas.classList.remove("is-dragging");
-      if (wasQuickTap) this.handleQuickTap();
+      if (wasQuickTap) this.handleQuickTap(e.clientX, e.clientY);
     });
 
     this.canvas.addEventListener("pointerleave", () => {
       this.pointerInside = false;
-      this.hasCursorWorld = false;
-      this.cursorVel.set(0, 0, 0);
       this.hoveredBioKind = null;
+      this.canvas.classList.remove("is-inspectable");
     });
 
     this.shell.querySelector("#owa-cam-in")?.addEventListener("click", () => {
@@ -2540,46 +2765,130 @@ class OozeMicroscope3D {
     window.addEventListener("resize", () => this.resize());
   }
 
-  handleQuickTap() {
+  /* Unified 3D ray-to-target biological picker (NEVER shadowed by translucent outer cell membrane!) */
+  pickBiologicalTarget(forClick = false) {
     this.raycaster.setFromCamera(this.ndc, this.camera);
-    let tapWorldPos = null;
-    if (this.raycaster.ray.intersectPlane(this._tmpPlane, this._tmpVec)) {
-      tapWorldPos = this.worldGroup.worldToLocal(this._tmpVec.clone());
+    const ray = this.raycaster.ray;
+
+    // 1. Active extracellular glowing Nutrient Vesicles
+    let bestNut = null;
+    let bestNutDist = forClick ? 0.58 : 0.42;
+    for (const orb of this.nutrients) {
+      if (orb.userData.state !== "active") continue;
+      const d = ray.distanceToPoint(orb.position);
+      if (d < bestNutDist) {
+        bestNutDist = d;
+        bestNut = orb;
+      }
+    }
+    if (bestNut) return { kind: "nutrient", orb: bestNut, point: bestNut.position.clone() };
+
+    // 2. Nucleus (center vault)
+    if (this.nucleusGroup.visible && this.nucleusGroup.scale.x > 0.15) {
+      const nucR = 0.78 * this.nucleusGroup.scale.x;
+      if (ray.distanceToPoint(this.nucleusGroup.position) < nucR) {
+        return { kind: "nucleus", point: new THREE.Vector3(0, 0, 0.25) };
+      }
     }
 
+    // 3. Solid Organelles (Mitochondria, Chloroplasts, Golgi Apparatus, Secretory Vesicles)
+    let bestOrg = null;
+    let bestOrgDist = Infinity;
+    const orgList = [...this.mitoMeshes, ...this.chloroMeshes, ...this.organelleMeshes];
+    for (const o of orgList) {
+      const pickR = ((o.userData.colRadius || 0.36) + 0.08) * (o.userData.curScale || 1);
+      const d = ray.distanceToPoint(o.position);
+      if (d < pickR && d < bestOrgDist) {
+        bestOrgDist = d;
+        bestOrg = o;
+      }
+    }
+    if (bestOrg) {
+      return { kind: bestOrg.userData.bioKind || "vesicle", point: bestOrg.position.clone() };
+    }
+
+    // 4. Daughter Blastomeres
+    for (const dc of this.daughterMeshes) {
+      const dcR = (dc.userData.curScale || 0.5) * 0.96;
+      if (ray.distanceToPoint(dc.position) < dcR) {
+        return { kind: "daughter", point: dc.position.clone() };
+      }
+    }
+
+    // 5. Spinning B-DNA Double Helices & RNA Strands (smooth 3D ray proximity — works reliably on thin filaments!)
+    let bestMol = null;
+    let bestMolDist = Infinity;
+    const dnaPickR = forClick ? 0.36 : 0.30;
+    for (let i = 0; i < this.dnaMesh.count; i++) {
+      const d = ray.distanceToPoint(this.dnaData[i].pos);
+      if (d < dnaPickR && d < bestMolDist) {
+        bestMolDist = d;
+        bestMol = { kind: "dna", point: this.dnaData[i].pos.clone() };
+      }
+    }
+    const rnaPickR = forClick ? 0.32 : 0.26;
+    for (let i = 0; i < this.rnaMesh.count; i++) {
+      const d = ray.distanceToPoint(this.rnaData[i].pos);
+      if (d < rnaPickR && d < bestMolDist) {
+        bestMolDist = d;
+        bestMol = { kind: "rna", point: this.rnaData[i].pos.clone() };
+      }
+    }
+    if (bestMol) return bestMol;
+
+    // 6. Rough Endoplasmic Reticulum (mesh raycast around Nucleus)
+    if (this.erGroup.visible && this.erGroup.scale.x > 0.15) {
+      const erHits = this.raycaster.intersectObject(this.erGroup, true);
+      if (erHits.length > 0) return { kind: "er", point: erHits[0].point.clone() };
+    }
+
+    // 7. Outer Phospholipid Bilayer (fallback ONLY when no internal organelle or molecule was hit!)
+    if (this.membraneGroup.visible) {
+      const memHits = this.raycaster.intersectObject(this.memOuterMesh, false);
+      if (memHits.length > 0) return { kind: "membrane", point: memHits[0].point.clone() };
+    }
+
+    return null;
+  }
+
+  handleQuickTap(clientX = window.innerWidth * 0.5, clientY = window.innerHeight * 0.5) {
     const cur = readBioState();
     this.state = cur;
 
-    // 1. STRICT HARD STORAGE CAP CHECK: NEVER spawn/consume infinite RNA when full!
-    if (cur.rna >= cur.rnaMax) {
-      this.triggerStorageFullBounce(tapWorldPos);
+    const hit = this.pickBiologicalTarget(true);
+
+    // 1. Clicked a glowing Nutrient Vesicle -> absorb +1 RNA (strictly respecting storage cap!)
+    if (hit && hit.kind === "nutrient" && hit.orb) {
+      this.closeBioPopover();
+      if (cur.rna >= cur.rnaMax) {
+        this.triggerStorageFullBounce(hit.point);
+        return;
+      }
+      const rnaBtn = document.querySelector("#evolution-rna:not(.cna) a.button, #evolution-rna:not(.cna) button");
+      if (rnaBtn && this.consumePhysicalNutrient(hit.orb, hit.point)) {
+        this._fromTap = true;
+        rnaBtn.click();
+        this._fromTap = false;
+        this.state = readBioState();
+        this.syncWorld(false);
+        this.updateLayoutMode();
+      }
       return;
     }
 
-    // 2. STRICT FINITE HYDROTHERMAL NUTRIENT POOL CHECK
-    const activeNutrients = this.nutrients.filter((o) => o.userData.state === "active");
-    if (activeNutrients.length === 0) {
-      this.triggerPoolDepletedFeedback();
+    // 2. Clicked ANY organelle, RNA, DNA, Daughter Cell, or Membrane -> open Biological Details Popover!
+    if (hit && hit.kind) {
+      this.showBioPopover(hit.kind, clientX, clientY);
+      if (hit.point) {
+        const ringCol = hit.kind === "dna" || hit.kind === "nucleus" || hit.kind === "golgi" ? 0xf5c462 : 0x72f2a8;
+        this.spawnShockwave(hit.point, ringCol, 0.58, 0.34);
+      }
       return;
     }
 
-    // Check direct click hit on a glowing nutrient orb, else pick closest orb cleanly
-    const nutHits = this.raycaster.intersectObjects(activeNutrients, true);
-    let chosenOrb = null;
-    if (nutHits.length > 0) {
-      let orb = nutHits[0].object;
-      while (orb.parent && orb.parent !== this.nutrientsRoot) orb = orb.parent;
-      chosenOrb = orb;
-    }
-
-    const rnaBtn = document.querySelector("#evolution-rna:not(.cna) a.button, #evolution-rna:not(.cna) button");
-    if (rnaBtn && this.consumePhysicalNutrient(chosenOrb, tapWorldPos)) {
-      this._fromTap = true;
-      rnaBtn.click();
-      this._fromTap = false;
-      this.state = readBioState();
-      this.syncWorld(false);
-      this.updateLayoutMode();
+    // 3. Clicking empty open water cleanly closes any open Inspector Popover
+    if (this.inspectedKind) {
+      this.closeBioPopover();
     }
   }
 
@@ -2695,10 +3004,9 @@ class OozeMicroscope3D {
     const drag = Math.exp(-2.15 * subDt);
     const cellSize = 0.68;
     const grid = this.spatialGrid;
-    const cursorActive = this.pointerInside && !this.dragMode && this.hasCursorWorld && this.cursorVel.lengthSq() > 0.0001;
 
     for (let step = 0; step < subSteps; step++) {
-      // 1. Integrate cytoplasmic streaming, Brownian jitter, cursor wake & Z-restoring force
+      // 1. Integrate cytoplasmic streaming, gentle thermal motion & Z-restoring force (ZERO mouse pushing!)
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
         const r = Math.hypot(b.pos.x, b.pos.y) + 0.001;
@@ -2717,18 +3025,6 @@ class OozeMicroscope3D {
         // Keep Z gently floating within oblate cell depth
         const targetZ = Math.sin(this.t * 0.8 + b.phase) * boundRz * 0.65;
         b.vel.z += (targetZ - b.pos.z) * 2.4 * subDt;
-
-        // Interactive cursor hydrodynamic wake!
-        if (cursorActive) {
-          const dx = b.pos.x - this.cursorWorld.x;
-          const dy = b.pos.y - this.cursorWorld.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < 1.35) {
-            const w = (1 - Math.sqrt(d2) / 1.16) * 2.4;
-            b.vel.x += this.cursorVel.x * w;
-            b.vel.y += this.cursorVel.y * w;
-          }
-        }
 
         b.vel.multiplyScalar(drag);
         b.vel.clampLength(0, 4.6);
@@ -2910,7 +3206,8 @@ class OozeMicroscope3D {
       this.ventTimer = 0;
     }
 
-    const minOuterR = (this.state.membranes > 0 ? Math.max(1.8, this.cellRadius) : 1.7) + 0.95;
+    const minOuterR = (this.state.membranes > 0 ? Math.max(1.8, this.cellRadius) : 1.65) + 0.88;
+    const maxOuterR = this.state.membranes > 0 ? Math.max(5.4, minOuterR + 2.1) : 4.05;
     const activeList = [];
 
     for (const orb of this.nutrients) {
@@ -2959,9 +3256,9 @@ class OozeMicroscope3D {
       // Gentle orbital buoyancy + outer boundary keeping nutrients inside microscope frame
       u.vel.x += (-ny * 0.24 + Math.sin(this.t * 0.9 + u.phase) * 0.28) * dt;
       u.vel.y += (nx * 0.24 + Math.cos(this.t * 0.8 + u.phase) * 0.25) * dt;
-      if (r > 5.8) {
-        u.vel.x -= nx * (r - 5.8) * 1.1 * dt;
-        u.vel.y -= ny * (r - 5.8) * 1.1 * dt;
+      if (r > maxOuterR) {
+        u.vel.x -= nx * (r - maxOuterR) * 1.35 * dt;
+        u.vel.y -= ny * (r - maxOuterR) * 1.35 * dt;
       }
       // Bounce softly off outer cell membrane!
       const cellDist = Math.hypot(orb.position.x, orb.position.y);
@@ -3055,9 +3352,20 @@ class OozeMicroscope3D {
     const compact = window.innerHeight < 700;
     const baseDist =
       (s.evoTier >= 4 ? 17.6 : s.evoTier >= 2 ? 15.6 : s.membranes > 0 ? 12.8 : 9.8) * (compact ? 1.12 : 1.0);
-    this.camera.position.set(0, 0, baseDist / this.camZoom);
-    this.worldGroup.position.set(this.panX, this.panY - 0.04, 0);
-    this.worldGroup.rotation.set(this.tiltX + Math.sin(this.t * 0.25) * 0.022, this.tiltY + Math.cos(this.t * 0.21) * 0.022, 0);
+    const camDist = baseDist / this.camZoom;
+    const effTiltX = this.tiltX + Math.sin(this.t * 0.25) * 0.016;
+    const effTiltY = this.tiltY + Math.cos(this.t * 0.21) * 0.016;
+    const targetX = this.panX;
+    const targetY = this.panY + 0.04;
+    // True full-world 3D camera pan & orbital tilt: seabed, vent craters, shadows, caustics, nutrients & cell all pan together!
+    this.camera.position.set(
+      targetX + Math.sin(effTiltY) * Math.cos(effTiltX) * camDist,
+      targetY - Math.sin(effTiltX) * camDist,
+      Math.cos(effTiltY) * Math.cos(effTiltX) * camDist
+    );
+    this.camera.lookAt(targetX, targetY, 0);
+    this.worldGroup.position.set(0, 0, 0);
+    this.worldGroup.rotation.set(0, 0, 0);
 
     const targetR = s.membranes > 0 ? clamp(1.85 + Math.log2(s.membranes + 1) * 0.52, 1.85, 3.45) : 0;
     const accel = (targetR - this.cellRadius) * 26 - this.cellRadiusVel * 7.4;
@@ -3156,9 +3464,6 @@ class OozeMicroscope3D {
     this.stepMolecularPhysics(dt);
     this.stepNutrients(dt);
 
-    // Decay pointer velocity smoothly
-    this.cursorVel.multiplyScalar(Math.exp(-10 * dt));
-
     // Curved Metachronal Micro-Cilia & Chitin Wall
     if (this.ciliaMesh.visible) {
       const r = this.cellRadius;
@@ -3201,13 +3506,13 @@ class OozeMicroscope3D {
       }
     }
 
-    // Animate Hydrothermal Vent Volumetric Plume Waves
+    // Animate Hydrothermal Vent Volumetric Plume Waves (subtle shimmer centered on Cycles volcanic craters)
     for (const ring of this.ventRings) {
       if (ring.userData.pulse > 0) {
         ring.userData.pulse = Math.max(0, ring.userData.pulse - dt * 1.1);
         const p = 1 - ring.userData.pulse;
         ring.material.uniforms.uProgress.value = p;
-        ring.material.uniforms.uOpacity.value = Math.sin(p * Math.PI) * 0.52;
+        ring.material.uniforms.uOpacity.value = Math.sin(p * Math.PI) * 0.36;
       } else {
         ring.material.uniforms.uOpacity.value = 0;
       }
@@ -3283,35 +3588,15 @@ class OozeMicroscope3D {
     this.sparkMesh.instanceMatrix.needsUpdate = true;
     if (this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;
 
-    // Hover Organelle/Molecule Inspection Raycast
+    // Hover Organelle/Molecule Inspection (uses exact same priority picker so organelles/RNA/DNA are NEVER blocked by outer membrane!)
     this._rayAcc = (this._rayAcc || 0) + dt;
-    if (this._rayAcc >= 0.10 && this.pointerInside && !this.dragMode) {
+    if (this._rayAcc >= 0.08 && this.pointerInside && !this.dragMode) {
       this._rayAcc = 0;
-      this.raycaster.setFromCamera(this.ndc, this.camera);
-      const activeNuts = this.nutrients.filter((o) => o.userData.state === "active");
-      const targets = [
-        ...(this.nucleusGroup.visible ? [this.nucleusGroup] : []),
-        ...this.mitoMeshes,
-        ...this.chloroMeshes,
-        ...this.organelleMeshes,
-        ...(this.erGroup.visible ? [this.erGroup] : []),
-        this.dnaMesh,
-        this.rnaMesh,
-        ...this.daughterMeshes,
-        ...activeNuts,
-        ...(this.membraneGroup.visible ? [this.memOuterMesh] : []),
-      ];
-      const hits = this.raycaster.intersectObjects(targets, true);
-      let found = null;
-      for (const h of hits) {
-        const k = h.object.userData?.bioKind || h.object.parent?.userData?.bioKind;
-        if (k) {
-          found = k;
-          break;
-        }
-      }
+      const picked = this.pickBiologicalTarget(false);
+      const found = picked ? picked.kind : null;
       if (found !== this.hoveredBioKind) {
         this.hoveredBioKind = found;
+        this.canvas.classList.toggle("is-inspectable", Boolean(found));
         this.updateLayoutMode();
       }
     }

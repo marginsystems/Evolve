@@ -887,8 +887,12 @@ html.dark .action.owa-guide-focus .button,
   touch-action: none;
 }
 
+#owa-ooze-gl.is-inspectable {
+  cursor: pointer;
+}
+
 #owa-ooze-gl.is-dragging {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 /* Floating Top-Left Compact Resource & Specimen HUD */
@@ -897,7 +901,7 @@ html.dark .action.owa-guide-focus .button,
   top: 52px;
   left: 14px;
   z-index: 34;
-  width: 236px;
+  width: 248px;
   pointer-events: auto;
 }
 
@@ -1500,4 +1504,147 @@ body.owa-ooze-fullscreen #popper,
 body.owa-ooze-fullscreen .popper {
   z-index: 700 !important;
   pointer-events: none !important;
+}
+
+/* Floating Click-to-Inspect Biological Details Popover */
+.owa-bio-popover {
+  position: fixed;
+  z-index: 55;
+  width: 292px;
+  max-width: calc(100vw - 32px);
+  background: rgba(16, 15, 13, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(239, 232, 218, 0.18);
+  border-top: 2px solid var(--evo-sage);
+  border-radius: 5px;
+  padding: 12px 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+  color: var(--evo-ink);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(4px) scale(0.985);
+  transition: opacity 140ms ease, transform 140ms ease;
+  display: none;
+}
+
+.owa-bio-popover.is-open {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.owa-bio-popover.is-amber {
+  border-top-color: var(--evo-amber);
+}
+
+.owa-bio-popover.is-terracotta {
+  border-top-color: var(--evo-terracotta);
+}
+
+.owa-bio-pop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.owa-bio-pop-kicker {
+  font-family: var(--evo-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--evo-sage);
+  margin-bottom: 2px;
+}
+
+.owa-bio-popover.is-amber .owa-bio-pop-kicker {
+  color: var(--evo-amber);
+}
+
+.owa-bio-popover.is-terracotta .owa-bio-pop-kicker {
+  color: #e07d65;
+}
+
+.owa-bio-pop-title {
+  font-family: var(--evo-font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--evo-ink);
+}
+
+.owa-bio-pop-close {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid rgba(239, 232, 218, 0.14);
+  background: transparent;
+  color: var(--evo-muted);
+  font-family: var(--evo-font-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.owa-bio-pop-close:hover {
+  background: rgba(239, 232, 218, 0.10);
+  color: #ffffff;
+}
+
+.owa-bio-pop-desc {
+  font-family: var(--evo-font-body);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--evo-muted);
+  margin-bottom: 10px;
+}
+
+.owa-bio-pop-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(239, 232, 218, 0.10);
+}
+
+.owa-bio-pop-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.owa-bio-pop-stat-lbl {
+  font-family: var(--evo-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--evo-subtle);
+}
+
+.owa-bio-pop-stat-val {
+  font-family: var(--evo-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--evo-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-bio-pop-foot {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(239, 232, 218, 0.08);
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  line-height: 1.38;
+  color: rgba(239, 232, 218, 0.65);
 }
