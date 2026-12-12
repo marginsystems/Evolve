@@ -82,9 +82,46 @@
     osc.stop(t0 + duration + 0.02);
   };
 
+  let noiseBuf = null;
+  const getNoiseBuffer = (ctx) => {
+    if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
+    const len = Math.floor(ctx.sampleRate * 0.5);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    noiseBuf = buf;
+    return buf;
+  };
+
+  const playNoise = (duration, freq, Q = 1.8, volume = 0.16, filterType = "bandpass", delay = 0) => {
+    if (isEffectiveMuted()) return;
+    const ctx = ensureAudio();
+    if (!ctx || !masterGain) return;
+    const t0 = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx);
+    const filt = ctx.createBiquadFilter();
+    filt.type = filterType;
+    filt.frequency.setValueAtTime(freq, t0);
+    filt.Q.setValueAtTime(Q, t0);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(volume, t0 + Math.min(0.025, duration * 0.35));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    src.connect(filt);
+    filt.connect(gain);
+    gain.connect(masterGain);
+    src.start(t0);
+    src.stop(t0 + duration + 0.02);
+  };
+
   let gatherStep = 0;
+  let lastGatherMs = 0;
   const GATHER_SCALE = [329.63, 369.99, 440, 493.88, 554.37];
   const playGather = () => {
+    const now = performance.now();
+    if (now - lastGatherMs > 1600) gatherStep = 0;
+    lastGatherMs = now;
     const f = GATHER_SCALE[gatherStep % GATHER_SCALE.length];
     gatherStep++;
     playTone(f, 0.11, "sine", 0.42, f * 1.04);
@@ -106,6 +143,89 @@
   const playUi = () => {
     playTone(420, 0.055, "sine", 0.26, 460);
   };
+
+  /* Bespoke Organic Biological Wet-Lab Micro-Foley (100% Web Audio, strictly obeys mute/OWA volume!) */
+  const playBioSfx = (kind) => {
+    if (isEffectiveMuted()) return;
+    switch (kind) {
+      case "endocytosis": {
+        const now = performance.now();
+        if (now - lastGatherMs > 1600) gatherStep = 0;
+        lastGatherMs = now;
+        const base = [293.66, 329.63, 369.99, 440.0, 493.88][gatherStep % 5];
+        gatherStep++;
+        playTone(base * 0.82, 0.095, "sine", 0.36, base * 1.24);
+        playNoise(0.036, 1280, 3.2, 0.10, "bandpass", 0.01);
+        break;
+      }
+      case "cluster": {
+        playBioSfx("endocytosis");
+        playTone(493.88, 0.13, "sine", 0.34, 659.25, 0.065);
+        playNoise(0.045, 1520, 3.0, 0.11, "bandpass", 0.065);
+        break;
+      }
+      case "dna_zip": {
+        playNoise(0.095, 2250, 2.4, 0.08, "bandpass", 0);
+        playTone(440.0, 0.14, "sine", 0.28, 466.16, 0.0);
+        playTone(554.37, 0.16, "triangle", 0.24, 587.33, 0.045);
+        playTone(659.25, 0.24, "sine", 0.32, null, 0.095);
+        break;
+      }
+      case "membrane_fuse": {
+        playNoise(0.32, 390, 1.1, 0.16, "lowpass", 0);
+        playTone(196.0, 0.38, "sine", 0.32, 220.0, 0.02);
+        playTone(293.66, 0.36, "triangle", 0.22, null, 0.07);
+        playTone(392.0, 0.42, "sine", 0.28, null, 0.13);
+        break;
+      }
+      case "organelle_bud": {
+        playTone(329.63, 0.14, "sine", 0.30, 440.0, 0);
+        playTone(523.25, 0.22, "triangle", 0.22, null, 0.065);
+        playNoise(0.05, 1100, 2.8, 0.08, "bandpass", 0.02);
+        break;
+      }
+      case "nucleus_condense": {
+        playNoise(0.28, 460, 1.4, 0.12, "lowpass", 0);
+        playTone(146.83, 0.52, "sine", 0.34, null, 0);
+        playTone(293.66, 0.44, "triangle", 0.24, null, 0.06);
+        playTone(440.0, 0.46, "sine", 0.26, null, 0.13);
+        playTone(587.33, 0.50, "sine", 0.22, null, 0.21);
+        break;
+      }
+      case "er_unfurl": {
+        const notes = [329.63, 392.0, 493.88, 587.33, 659.25];
+        notes.forEach((n, idx) => playTone(n, 0.26, idx % 2 ? "triangle" : "sine", 0.22, null, idx * 0.048));
+        playNoise(0.26, 780, 1.6, 0.09, "bandpass", 0.02);
+        break;
+      }
+      case "mito_endo": {
+        playNoise(0.36, 340, 1.2, 0.15, "lowpass", 0);
+        playTone(130.81, 0.28, "sine", 0.36, 164.81, 0);
+        playTone(196.0, 0.32, "sine", 0.30, 261.63, 0.18);
+        playTone(392.0, 0.38, "triangle", 0.22, null, 0.24);
+        break;
+      }
+      case "mito_fission": {
+        playTone(220.0, 0.18, "sine", 0.30, 311.13, 0);
+        playNoise(0.06, 1400, 3.2, 0.11, "bandpass", 0.15);
+        playTone(392.0, 0.24, "sine", 0.28, null, 0.16);
+        playTone(523.25, 0.28, "triangle", 0.24, null, 0.21);
+        break;
+      }
+      case "inspect_click": {
+        playNoise(0.018, 1950, 4.2, 0.09, "bandpass", 0);
+        playTone(680, 0.026, "sine", 0.14, 590, 0);
+        break;
+      }
+      case "cap_bounce": {
+        playTone(165, 0.095, "sine", 0.28, 112, 0);
+        break;
+      }
+      default:
+        playUi();
+    }
+  };
+  window.__owaBioSfx = playBioSfx;
 
   /* ---------- SVG Icons ---------- */
   const SVG_SOUND_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
@@ -851,10 +971,23 @@
         if (btn && !actionWrap.classList.contains("cna") && !btn.hasAttribute("disabled")) {
           ensureAudio();
           const id = actionWrap.id || "";
-          if (id === "evolution-rna" || id === "evolution-dna") {
-            playGather();
-          } else {
-            playBuild();
+          const bioHandled =
+            document.body.classList.contains("owa-ooze-fullscreen") &&
+            [
+              "evolution-rna",
+              "evolution-dna",
+              "evolution-membrane",
+              "evolution-organelles",
+              "evolution-nucleus",
+              "evolution-eukaryotic_cell",
+              "evolution-mitochondria",
+            ].includes(id);
+          if (!bioHandled) {
+            if (id === "evolution-rna" || id === "evolution-dna") {
+              playGather();
+            } else {
+              playBuild();
+            }
           }
           setTimeout(syncAll, 40);
         }

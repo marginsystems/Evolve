@@ -1729,3 +1729,53 @@ body.owa-ooze-fullscreen .popper {
   line-height: 1.38;
   color: rgba(239, 232, 218, 0.65);
 }
+
+/* Whisper-Subtle Zeiss Optical Reticle Micro-Callouts on Live Biological Reactions */
+.owa-bio-callouts {
+  position: fixed;
+  inset: 0;
+  z-index: 33;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.owa-bio-callout {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 3px;
+  background: rgba(238, 242, 232, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(36, 46, 34, 0.22);
+  color: rgba(24, 31, 23, 0.88);
+  font-family: var(--evo-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(20, 26, 18, 0.12);
+  will-change: transform, opacity;
+}
+
+.owa-callout-tick {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3d7b4e;
+  flex-shrink: 0;
+}
+
+.owa-bio-callout.is-amber {
+  border-color: rgba(138, 96, 30, 0.34);
+  color: rgba(52, 36, 12, 0.90);
+}
+
+.owa-bio-callout.is-amber .owa-callout-tick {
+  background: #b57b24;
+}
