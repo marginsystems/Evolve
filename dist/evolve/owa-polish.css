@@ -513,12 +513,10 @@ html.dark .action.owa-guide-focus .button,
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(22, 21, 19, 0.96) 0%,
-    rgba(22, 21, 19, 0.88) 42%,
-    rgba(22, 21, 19, 0.16) 70%,
-    rgba(22, 21, 19, 0.08) 100%
+  background: radial-gradient(
+    ellipse at 64% 50%,
+    rgba(22, 26, 20, 0) 46%,
+    rgba(22, 26, 20, 0.18) 100%
   );
 }
 
@@ -536,11 +534,26 @@ html.dark .action.owa-guide-focus .button,
   gap: 8px;
 }
 
+.owa-title-top .owa-bar-btn {
+  background: rgba(20, 19, 17, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(239, 232, 218, 0.18);
+  box-shadow: 0 4px 14px rgba(18, 22, 16, 0.18);
+}
+
 .owa-title-main {
-  max-width: 530px;
+  max-width: 472px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 15px;
+  padding: 26px 28px;
+  background: rgba(18, 17, 15, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(239, 232, 218, 0.16);
+  border-radius: 5px;
+  box-shadow: 0 18px 46px rgba(24, 30, 22, 0.28);
 }
 
 .owa-title-eyebrow {
@@ -690,7 +703,8 @@ html.dark .action.owa-guide-focus .button,
   gap: 16px;
   font-family: var(--evo-font-mono);
   font-size: 11px;
-  color: var(--evo-subtle);
+  font-weight: 500;
+  color: rgba(30, 35, 28, 0.78);
 }
 
 /* ---------- Modal Sheet (Evolution Scoreboard & Field Guide) ---------- */
@@ -1127,30 +1141,79 @@ html.dark .action.owa-guide-focus .button,
   color: #ffffff;
 }
 
-/* Bottom-Center Live Organelle Biology Readout & Controls Hint */
+/* Bottom-Center Live Organelle Biology Readout & Controls Hint (crisp over luminous DIC slide) */
 .owa-ooze-inspect-bar {
   position: fixed;
-  bottom: 11px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 32;
-  max-width: calc(100vw - 260px);
+  max-width: calc(100vw - 280px);
+  padding: 3px 11px;
+  border-radius: 4px;
+  background: rgba(18, 17, 15, 0.80);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(239, 232, 218, 0.12);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
   font-family: var(--evo-font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: rgba(239, 232, 218, 0.56);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
-  transition: color 180ms ease;
+  color: rgba(239, 232, 218, 0.80);
+  transition: color 180ms ease, border-color 180ms ease;
 }
 
 .owa-ooze-inspect-bar.is-active {
   color: #f4d386;
+  border-color: rgba(217, 155, 67, 0.34);
   font-weight: 600;
+}
+
+/* Calibrated Zeiss-style Optical Micron Scale Bar on Live Slide */
+.owa-scale-bar {
+  position: fixed;
+  left: 16px;
+  bottom: 42px;
+  z-index: 32;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  user-select: none;
+}
+
+.owa-scale-label {
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: rgba(28, 33, 26, 0.84);
+  text-shadow: 0 1px 2px rgba(235, 240, 228, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-scale-rule {
+  width: 72px;
+  height: 7px;
+  border-left: 1.5px solid rgba(28, 33, 26, 0.84);
+  border-right: 1.5px solid rgba(28, 33, 26, 0.84);
+  position: relative;
+}
+
+.owa-scale-rule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: rgba(28, 33, 26, 0.84);
 }
 
 /* Bottom-Right Camera Zoom Bar (baseline-aligned with Action Dock, zero jitter!) */

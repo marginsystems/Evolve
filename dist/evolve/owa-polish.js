@@ -284,7 +284,7 @@
     }
   };
 
-  /* ---------- Primordial Cellular Background Canvas on Title Screen ---------- */
+  /* ---------- Live Real-Color DIC Optical Microscopy Canvas on Title Screen ---------- */
   let canvasRaf = null;
   let titleVisible = true;
 
@@ -292,48 +292,27 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const titleSprites = {};
-    const spriteFiles = {
-      bg: "ooze_bg.webp",
-      memBack: "membrane_back.webp",
-      memFront: "membrane_front.webp",
-      nucleus: "nucleus.webp",
-      er: "er_reticulum.webp",
-      mitoA: "mito_a.webp",
-      mitoB: "mito_b.webp",
-      golgi: "golgi.webp",
-      vesA: "vesicle_a.webp",
-      vesB: "vesicle_b.webp",
-      daughter: "daughter_cell.webp",
-      rnaA: "rna_a.webp",
-      dna0: "dna_f0.webp",
-      dna1: "dna_f1.webp",
-      dna2: "dna_f2.webp",
-      dna3: "dna_f3.webp",
-      dna4: "dna_f4.webp",
-      dna5: "dna_f5.webp",
-      dna6: "dna_f6.webp",
-      dna7: "dna_f7.webp",
+    const heroImg = new Image();
+    heroImg.decoding = "async";
+    let heroReady = false;
+    heroImg.onload = () => {
+      heroReady = true;
     };
-    for (const [k, f] of Object.entries(spriteFiles)) {
-      const im = new Image();
-      im.decoding = "async";
-      im.onload = () => {
-        titleSprites[k] = im;
-      };
-      im.src = "evolve/assets/bio/" + f;
-    }
+    heroImg.src = "evolve/assets/bio/microscope_hero_dic.webp";
 
-    const motes = [];
-    for (let i = 0; i < 38; i++) {
-      motes.push({
-        rx: 0.36 + Math.random() * 0.64,
-        ry: Math.random(),
-        vx: (Math.random() - 0.5) * 0.00022,
-        vy: (Math.random() - 0.5) * 0.00022,
-        r: 1.5 + Math.random() * 4.2,
+    // Authentic sub-micron Brownian colloids & out-of-focus Airy bokeh across thin focal planes
+    const colloids = [];
+    for (let i = 0; i < 95; i++) {
+      const inFocus = i < 62;
+      colloids.push({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.00012,
+        vy: (Math.random() - 0.5) * 0.00012,
+        r: inFocus ? 0.75 + Math.random() * 1.35 : 2.8 + Math.random() * 6.5,
+        inFocus,
         phase: Math.random() * Math.PI * 2,
-        tone: i % 3 === 0 ? "amber" : "sage",
+        amber: i % 5 === 0,
       });
     }
 
@@ -348,16 +327,6 @@
     resize();
     window.addEventListener("resize", resize);
 
-    const drawCentered = (img, x, y, dw, dh, rot = 0, alpha = 1) => {
-      if (!img) return;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
-      ctx.restore();
-    };
-
     let t = 0;
     const draw = () => {
       if (!titleVisible) {
@@ -367,113 +336,93 @@
       t += 0.016;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const sprites = titleSprites;
 
-      // Deep hydrothermal ooze Cycles plate
-      if (sprites.bg) {
-        const bgAspect = sprites.bg.width / sprites.bg.height;
+      // 1. Real-Life 600x Nomarski DIC Wet-Mount Specimen Plate with subtle thermal microscope drift
+      if (heroReady) {
+        const imgAspect = heroImg.naturalWidth / heroImg.naturalHeight;
         const viewAspect = w / h;
-        let bw, bh;
-        if (viewAspect > bgAspect) {
-          bw = w * 1.06;
-          bh = bw / bgAspect;
+        const zoom = 1.022 + Math.sin(t * 0.35) * 0.003;
+        let dw, dh;
+        if (viewAspect > imgAspect) {
+          dw = w * zoom;
+          dh = dw / imgAspect;
         } else {
-          bh = h * 1.06;
-          bw = bh * bgAspect;
+          dh = h * zoom;
+          dw = dh * imgAspect;
         }
-        ctx.drawImage(sprites.bg, (w - bw) * 0.5 + Math.sin(t * 0.25) * 10, (h - bh) * 0.5 + Math.cos(t * 0.2) * 7, bw, bh);
+        const dx = (w - dw) * 0.5 + Math.sin(t * 0.28) * 4.5;
+        const dy = (h - dh) * 0.5 + Math.cos(t * 0.22) * 3.5;
+        ctx.drawImage(heroImg, dx, dy, dw, dh);
       } else {
-        ctx.fillStyle = "#121612";
+        // Exact pale Köhler DIC optical liquid field while image decodes (<10ms)
+        const bg = ctx.createRadialGradient(w * 0.52, h * 0.48, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+        bg.addColorStop(0, "#d5dacd");
+        bg.addColorStop(0.65, "#c2c9ba");
+        bg.addColorStop(1, "#9ea799");
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
       }
 
-      // Ambient drifting bokeh motes
-      for (const m of motes) {
-        m.rx += m.vx;
-        m.ry += m.vy;
-        if (m.rx < 0.34) m.rx = 1.0;
-        if (m.rx > 1.0) m.rx = 0.34;
-        if (m.ry < 0) m.ry = 1.0;
-        if (m.ry > 1.0) m.ry = 0;
-        const a = 0.14 + 0.14 * Math.sin(t * 1.3 + m.phase);
-        ctx.fillStyle = m.tone === "amber" ? `rgba(232, 184, 104, ${a})` : `rgba(126, 214, 152, ${a})`;
-        ctx.beginPath();
-        ctx.arc(m.rx * w, m.ry * h, m.r, 0, Math.PI * 2);
-        ctx.fill();
+      // 2. Live Stochastic Brownian Sub-Micron Colloids & Out-of-Focus Optical Bokeh
+      for (const c of colloids) {
+        // Authentic thermal Brownian jitter + gentle wet-mount fluid drift
+        c.x += c.vx + (Math.random() - 0.5) * (c.inFocus ? 0.00028 : 0.00009);
+        c.y += c.vy + (Math.random() - 0.5) * (c.inFocus ? 0.00028 : 0.00009);
+        if (c.x < -0.02) c.x = 1.02;
+        if (c.x > 1.02) c.x = -0.02;
+        if (c.y < -0.02) c.y = 1.02;
+        if (c.y > 1.02) c.y = -0.02;
+
+        const px = c.x * w;
+        const py = c.y * h;
+        const shimmer = 0.72 + 0.28 * Math.sin(t * 3.1 + c.phase);
+
+        if (c.inFocus) {
+          // Sharp Nomarski DIC micro-granule: NW luminous bevel + SE refractive dark point
+          ctx.fillStyle = `rgba(246, 250, 238, ${0.42 * shimmer})`;
+          ctx.beginPath();
+          ctx.arc(px - 0.65, py - 0.65, c.r * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = c.amber
+            ? `rgba(112, 92, 46, ${0.34 * shimmer})`
+            : `rgba(48, 56, 46, ${0.30 * shimmer})`;
+          ctx.beginPath();
+          ctx.arc(px + 0.45, py + 0.45, c.r * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Soft out-of-focus microscope aperture Airy ring bokeh
+          const g = ctx.createRadialGradient(px, py, c.r * 0.1, px, py, c.r);
+          g.addColorStop(0, `rgba(235, 240, 226, ${0.06 * shimmer})`);
+          g.addColorStop(0.72, `rgba(92, 102, 88, ${0.09 * shimmer})`);
+          g.addColorStop(1, "rgba(92, 102, 88, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, c.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      // Hero Cycles Eukaryotic Cell floating on the right half of the editorial canvas
-      const cx = w * 0.72 + Math.sin(t * 0.45) * 8;
-      const cy = h * 0.50 + Math.cos(t * 0.38) * 6;
-      const cellR = Math.min(w * 0.23, h * 0.37);
-      const bx = 1 + Math.sin(t * 1.2) * 0.022;
-      const by = 1 - Math.sin(t * 1.2) * 0.018;
-
-      // Grounded soft shadow on hydrothermal substrate
-      const sh = ctx.createRadialGradient(cx + 18, cy + 24, cellR * 0.15, cx + 18, cy + 24, cellR * 1.32);
-      sh.addColorStop(0, "rgba(2, 5, 3, 0.68)");
-      sh.addColorStop(0.65, "rgba(3, 6, 4, 0.32)");
-      sh.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = sh;
+      // 3. Calibrated Zeiss-style Optical Micron Scale Bar (bottom-right of live specimen field)
+      const barW = 76;
+      const bx = w - 34 - barW;
+      const by = h - 54;
+      ctx.save();
+      ctx.strokeStyle = "rgba(32, 37, 30, 0.78)";
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(cx + 18, cy + 24, cellR * 1.25 * bx, cellR * 1.15 * by, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Orbiting sister blastomere cells in background depth
-      const d1x = cx - cellR * 1.14;
-      const d1y = cy - cellR * 0.86 + Math.sin(t * 0.8) * 6;
-      const d2x = cx + cellR * 0.96;
-      const d2y = cy + cellR * 0.92 + Math.cos(t * 0.7) * 5;
-      drawCentered(sprites.daughter, d1x, d1y, cellR * 0.92, cellR * 0.92, Math.sin(t * 0.3) * 0.2, 0.88);
-      drawCentered(sprites.daughter, d2x, d2y, cellR * 0.78, cellR * 0.78, -Math.cos(t * 0.28) * 0.2, 0.84);
-
-      // Ambient drifting RNA & spinning 3D DNA outside
-      const fFloat = (t * 4.5) % 8;
-      const f0 = Math.floor(fFloat);
-      const f1 = (f0 + 1) % 8;
-      const fBlend = fFloat - f0;
-      const dnaX = cx + cellR * 1.05;
-      const dnaY = cy - cellR * 0.76 + Math.sin(t * 1.1) * 5;
-      drawCentered(sprites["dna" + f0], dnaX, dnaY, cellR * 0.56, cellR * 0.56, -0.35 + Math.sin(t * 0.3) * 0.12, 0.92 * (1 - fBlend * 0.45));
-      drawCentered(sprites["dna" + f1], dnaX, dnaY, cellR * 0.56, cellR * 0.56, -0.35 + Math.sin(t * 0.3) * 0.12, 0.92 * fBlend);
-      drawCentered(sprites.rnaA, cx - cellR * 1.08, cy + cellR * 0.76, cellR * 0.44, cellR * 0.44, t * 0.18, 0.84);
-
-      // Back Membrane
-      const memD = cellR * 2.58;
-      drawCentered(sprites.memBack, cx, cy, memD * bx, memD * by, Math.sin(t * 0.22) * 0.04, 0.98);
-
-      // Rough ER
-      drawCentered(sprites.er, cx, cy, cellR * 1.52 * bx, cellR * 1.52 * by, t * 0.05, 0.92);
-
-      // Orbiting Golgi, Vesicles, Mitochondria
-      const orgAngles = [0.6, 2.3, 4.1];
-      const orgSprites = [sprites.golgi, sprites.vesA, sprites.vesB];
-      for (let i = 0; i < 3; i++) {
-        const a = orgAngles[i] + t * (i % 2 === 0 ? 0.14 : -0.12);
-        const r = cellR * 0.62;
-        const sz = cellR * (i === 0 ? 0.44 : 0.34);
-        drawCentered(orgSprites[i], cx + Math.cos(a) * r * bx, cy + Math.sin(a) * r * 0.92 * by, sz, sz, a * 0.6, 0.95);
-      }
-      for (let m = 0; m < 3; m++) {
-        const a = m * ((Math.PI * 2) / 3) + 1.2 - t * 0.15;
-        const r = cellR * 0.58;
-        drawCentered(
-          m % 2 === 0 ? sprites.mitoA : sprites.mitoB,
-          cx + Math.cos(a) * r * bx,
-          cy + Math.sin(a) * r * 0.92 * by,
-          cellR * 0.46,
-          cellR * 0.46,
-          a + Math.PI * 0.5,
-          0.98
-        );
-      }
-
-      // Hero Nucleus
-      const np = 1 + Math.sin(t * 1.6) * 0.02;
-      drawCentered(sprites.nucleus, cx, cy, cellR * 0.92 * np, cellR * 0.92 * np, t * 0.04, 0.98);
-
-      // Front Velvet Glass-Lipid Dome
-      drawCentered(sprites.memFront, cx, cy, memD * bx, memD * by, Math.sin(t * 0.22) * 0.04, 0.90);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + barW, by);
+      ctx.moveTo(bx, by - 4);
+      ctx.lineTo(bx, by + 4);
+      ctx.moveTo(bx + barW, by - 4);
+      ctx.lineTo(bx + barW, by + 4);
+      ctx.stroke();
+      ctx.font = '600 10.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = "rgba(32, 37, 30, 0.82)";
+      ctx.textAlign = "center";
+      ctx.fillText("25 μm · 600× DIC", bx + barW * 0.5, by - 8);
+      ctx.restore();
 
       canvasRaf = requestAnimationFrame(draw);
     };
