@@ -1328,6 +1328,7 @@ body.owa-ooze-fullscreen #mainColumn {
 }
 
 /* Guided Onboarding Strip aligned to exact same top:52px baseline as left/right HUD */
+body.owa-ooze-fullscreen #mainColumn > .owa-guide-bar,
 body.owa-ooze-fullscreen .owa-guide-bar {
   position: fixed !important;
   top: 52px !important;
@@ -1335,22 +1336,38 @@ body.owa-ooze-fullscreen .owa-guide-bar {
   transform: translateX(-50%) !important;
   z-index: 33 !important;
   margin: 0 !important;
-  width: min(560px, calc(100vw - 664px)) !important;
-  min-width: 280px !important;
-  padding: 7px 12px !important;
-  background: rgba(16, 15, 13, 0.86) !important;
+  width: min(604px, calc(100vw - 624px)) !important;
+  min-width: 300px !important;
+  padding: 11px 16px !important;
+  gap: 16px !important;
+  background: rgba(16, 15, 13, 0.88) !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(239, 232, 218, 0.14) !important;
-  border-left: 2px solid var(--evo-sage) !important;
+  border: 1px solid rgba(239, 232, 218, 0.16) !important;
+  border-left: 3px solid var(--evo-sage) !important;
   border-radius: 5px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
   pointer-events: auto !important;
 }
 
+body.owa-ooze-fullscreen .owa-guide-left {
+  gap: 4px !important;
+}
+
+body.owa-ooze-fullscreen .owa-guide-step {
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+}
+
 body.owa-ooze-fullscreen .owa-guide-text {
-  font-size: 12px !important;
-  line-height: 1.35 !important;
+  font-size: 12.5px !important;
+  line-height: 1.42 !important;
+}
+
+body.owa-ooze-fullscreen .owa-guide-progress {
+  padding: 5px 10px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
 }
 
 /* Hide redundant Evolve/Settings tab strip in full-screen ooze mode */
@@ -1358,11 +1375,11 @@ body.owa-ooze-fullscreen #mainColumn .b-tabs .tabs {
   display: none !important;
 }
 
-/* IMPORTANT: exclude #evolution from padding:0 reset so the Action Dock keeps symmetric padding! */
+/* IMPORTANT: exclude #evolution and .owa-guide-bar from padding:0 reset so both keep crisp padding! */
 body.owa-ooze-fullscreen #mainColumn .b-tabs,
 body.owa-ooze-fullscreen #mainColumn .b-tabs .tab-content,
 body.owa-ooze-fullscreen #mainColumn .b-tabs .tab-item:not(#evolution),
-body.owa-ooze-fullscreen #mainColumn > div {
+body.owa-ooze-fullscreen #mainColumn > div:not(.owa-guide-bar) {
   pointer-events: none !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -1533,9 +1550,10 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action .button span.count {
   .owa-hud-pill-btn {
     height: 28px;
   }
+  body.owa-ooze-fullscreen #mainColumn > .owa-guide-bar,
   body.owa-ooze-fullscreen .owa-guide-bar {
     top: 48px !important;
-    padding: 6px 10px !important;
+    padding: 9px 14px !important;
   }
   body.owa-ooze-fullscreen #mainColumn #evolution {
     bottom: 32px !important;
