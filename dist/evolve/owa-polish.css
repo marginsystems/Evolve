@@ -704,7 +704,8 @@ html.dark .action.owa-guide-focus .button,
   font-family: var(--evo-font-mono);
   font-size: 11px;
   font-weight: 500;
-  color: rgba(30, 35, 28, 0.78);
+  color: rgba(218, 228, 222, 0.72);
+  text-shadow: 0 1px 4px rgba(4, 10, 12, 0.82);
 }
 
 /* ---------- Modal Sheet (Evolution Scoreboard & Field Guide) ---------- */
@@ -1192,17 +1193,18 @@ html.dark .action.owa-guide-focus .button,
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: rgba(28, 33, 26, 0.84);
-  text-shadow: 0 1px 2px rgba(235, 240, 228, 0.72);
+  color: rgba(232, 240, 232, 0.84);
+  text-shadow: 0 1px 4px rgba(4, 10, 12, 0.90);
   font-variant-numeric: tabular-nums;
 }
 
 .owa-scale-rule {
   width: 72px;
   height: 7px;
-  border-left: 1.5px solid rgba(28, 33, 26, 0.84);
-  border-right: 1.5px solid rgba(28, 33, 26, 0.84);
+  border-left: 1.5px solid rgba(232, 240, 232, 0.80);
+  border-right: 1.5px solid rgba(232, 240, 232, 0.80);
   position: relative;
+  filter: drop-shadow(0 1px 3px rgba(4, 10, 12, 0.85));
 }
 
 .owa-scale-rule::after {
@@ -1213,7 +1215,7 @@ html.dark .action.owa-guide-focus .button,
   top: 50%;
   height: 1.5px;
   margin-top: -0.75px;
-  background: rgba(28, 33, 26, 0.84);
+  background: rgba(232, 240, 232, 0.80);
 }
 
 /* Bottom-Right Camera Zoom Bar (baseline-aligned with Action Dock, zero jitter!) */
@@ -1746,20 +1748,20 @@ body.owa-ooze-fullscreen .popper {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 7px 2px 5px;
+  padding: 2px 8px 2px 6px;
   border-radius: 3px;
-  background: rgba(238, 242, 232, 0.78);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(36, 46, 34, 0.22);
-  color: rgba(24, 31, 23, 0.88);
+  background: rgba(14, 18, 17, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(112, 206, 152, 0.34);
+  color: rgba(236, 245, 236, 0.94);
   font-family: var(--evo-font-mono);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(20, 26, 18, 0.12);
+  box-shadow: 0 4px 14px rgba(2, 8, 10, 0.50);
   will-change: transform, opacity;
 }
 
@@ -1767,15 +1769,17 @@ body.owa-ooze-fullscreen .popper {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #3d7b4e;
+  background: #6ee09c;
+  box-shadow: 0 0 6px rgba(110, 224, 156, 0.75);
   flex-shrink: 0;
 }
 
 .owa-bio-callout.is-amber {
-  border-color: rgba(138, 96, 30, 0.34);
-  color: rgba(52, 36, 12, 0.90);
+  border-color: rgba(226, 168, 72, 0.44);
+  color: rgba(248, 226, 172, 0.96);
 }
 
 .owa-bio-callout.is-amber .owa-callout-tick {
-  background: #b57b24;
+  background: #f0b854;
+  box-shadow: 0 0 6px rgba(240, 184, 84, 0.75);
 }

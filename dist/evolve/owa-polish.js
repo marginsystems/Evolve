@@ -457,7 +457,7 @@
       const w = window.innerWidth;
       const h = window.innerHeight;
 
-      // 1. Real-Life 600x Nomarski DIC Wet-Mount Specimen Plate with subtle thermal microscope drift
+      // 1. Atmospheric Darkfield-DIC Specimen Plate with subtle thermal microscope drift
       if (heroReady) {
         const imgAspect = heroImg.naturalWidth / heroImg.naturalHeight;
         const viewAspect = w / h;
@@ -474,18 +474,41 @@
         const dy = (h - dh) * 0.5 + Math.cos(t * 0.22) * 3.5;
         ctx.drawImage(heroImg, dx, dy, dw, dh);
       } else {
-        // Exact pale Köhler DIC optical liquid field while image decodes (<10ms)
-        const bg = ctx.createRadialGradient(w * 0.52, h * 0.48, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-        bg.addColorStop(0, "#d5dacd");
-        bg.addColorStop(0.65, "#c2c9ba");
-        bg.addColorStop(1, "#9ea799");
+        const bg = ctx.createRadialGradient(w * 0.64, h * 0.50, 20, w * 0.64, h * 0.50, Math.max(w, h) * 0.75);
+        bg.addColorStop(0, "#3a544c");
+        bg.addColorStop(0.55, "#112224");
+        bg.addColorStop(1, "#060e12");
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
       }
 
-      // 2. Live Stochastic Brownian Sub-Micron Colloids & Out-of-Focus Optical Bokeh
+      // Atmospheric deep marine darkfield spotlight & peripheral fog framing the hero cell
+      const fog = ctx.createRadialGradient(w * 0.66, h * 0.50, Math.min(w, h) * 0.14, w * 0.62, h * 0.50, Math.max(w, h) * 0.64);
+      fog.addColorStop(0, "rgba(12, 32, 32, 0.10)");
+      fog.addColorStop(0.38, "rgba(8, 22, 26, 0.62)");
+      fog.addColorStop(0.72, "rgba(5, 14, 18, 0.88)");
+      fog.addColorStop(1, "rgba(3, 8, 12, 0.96)");
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle warm amber & aquamarine bounce light pools on the title backdrop
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const poolA = ctx.createRadialGradient(w * 0.66, h * 0.50, 10, w * 0.66, h * 0.50, Math.min(w, h) * 0.44);
+      poolA.addColorStop(0, "rgba(108, 196, 162, 0.18)");
+      poolA.addColorStop(0.55, "rgba(48, 120, 108, 0.08)");
+      poolA.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = poolA;
+      ctx.fillRect(0, 0, w, h);
+      const poolB = ctx.createRadialGradient(w * 0.88, h * 0.82, 8, w * 0.88, h * 0.82, Math.min(w, h) * 0.36);
+      poolB.addColorStop(0, "rgba(224, 154, 58, 0.14)");
+      poolB.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = poolB;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      // 2. Live Stochastic Bioluminescent Colloids & Out-of-Focus Optical Bokeh
       for (const c of colloids) {
-        // Authentic thermal Brownian jitter + gentle wet-mount fluid drift
         c.x += c.vx + (Math.random() - 0.5) * (c.inFocus ? 0.00028 : 0.00009);
         c.y += c.vy + (Math.random() - 0.5) * (c.inFocus ? 0.00028 : 0.00009);
         if (c.x < -0.02) c.x = 1.02;
@@ -495,27 +518,20 @@
 
         const px = c.x * w;
         const py = c.y * h;
-        const shimmer = 0.72 + 0.28 * Math.sin(t * 3.1 + c.phase);
+        const shimmer = 0.68 + 0.32 * Math.sin(t * 3.1 + c.phase);
 
         if (c.inFocus) {
-          // Sharp Nomarski DIC micro-granule: NW luminous bevel + SE refractive dark point
-          ctx.fillStyle = `rgba(246, 250, 238, ${0.42 * shimmer})`;
-          ctx.beginPath();
-          ctx.arc(px - 0.65, py - 0.65, c.r * 0.85, 0, Math.PI * 2);
-          ctx.fill();
-
           ctx.fillStyle = c.amber
-            ? `rgba(112, 92, 46, ${0.34 * shimmer})`
-            : `rgba(48, 56, 46, ${0.30 * shimmer})`;
+            ? `rgba(244, 192, 92, ${0.46 * shimmer})`
+            : `rgba(148, 228, 204, ${0.40 * shimmer})`;
           ctx.beginPath();
-          ctx.arc(px + 0.45, py + 0.45, c.r * 0.78, 0, Math.PI * 2);
+          ctx.arc(px, py, c.r * 0.92, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Soft out-of-focus microscope aperture Airy ring bokeh
           const g = ctx.createRadialGradient(px, py, c.r * 0.1, px, py, c.r);
-          g.addColorStop(0, `rgba(235, 240, 226, ${0.06 * shimmer})`);
-          g.addColorStop(0.72, `rgba(92, 102, 88, ${0.09 * shimmer})`);
-          g.addColorStop(1, "rgba(92, 102, 88, 0)");
+          g.addColorStop(0, c.amber ? `rgba(235, 178, 86, ${0.12 * shimmer})` : `rgba(116, 212, 188, ${0.10 * shimmer})`);
+          g.addColorStop(0.72, `rgba(68, 134, 124, ${0.07 * shimmer})`);
+          g.addColorStop(1, "rgba(68, 134, 124, 0)");
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.arc(px, py, c.r, 0, Math.PI * 2);
@@ -523,12 +539,12 @@
         }
       }
 
-      // 3. Calibrated Zeiss-style Optical Micron Scale Bar (bottom-right of live specimen field)
+      // 3. Calibrated Zeiss-style Luminous Optical Micron Scale Bar
       const barW = 76;
       const bx = w - 34 - barW;
       const by = h - 54;
       ctx.save();
-      ctx.strokeStyle = "rgba(32, 37, 30, 0.78)";
+      ctx.strokeStyle = "rgba(226, 236, 228, 0.76)";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(bx, by);
@@ -539,7 +555,7 @@
       ctx.lineTo(bx + barW, by + 4);
       ctx.stroke();
       ctx.font = '600 10.5px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillStyle = "rgba(32, 37, 30, 0.82)";
+      ctx.fillStyle = "rgba(226, 236, 228, 0.82)";
       ctx.textAlign = "center";
       ctx.fillText("25 μm · 600× DIC", bx + barW * 0.5, by - 8);
       ctx.restore();

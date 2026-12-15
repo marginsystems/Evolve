@@ -1,20 +1,29 @@
 import * as THREE from "../vendor/three.module.min.js";
+import {
+  EVOLVE_BOUNCE_GLSL,
+  bakeBounceLightInSlices,
+  createBounceArrival,
+  createBounceUniforms,
+  installBounceVolume,
+  setBounceStrength,
+  setBounceWetness,
+} from "./bounce-light.js";
+import {
+  buildSculptedDnaGeometry,
+  buildSculptedRnaGeometry,
+  createBenthicEnvironment,
+  createSculptedBiopolymerMaterial,
+} from "./molecular-geo.js";
+import { OpticalMicroscopePipeline } from "./optical-post.js";
 
 /* ==========================================================================
-   EVOLVE — ACT 1 PHOTOGRAMMETRY NOMARSKI DIC OPTICAL MICROSCOPY ENGINE (v2.5.0)
-   - WebGL2 4× Hardware MSAA + Real Optical Microscope Lens & sCMOS Pipeline
-   - 1000× Calibrated DIC Photogrammetry RGBA Specimen Plates:
-     RNA Filaments, Supercoiled B-DNA Chromatin, Mitochondria, Cell Nucleus,
-     Lacy Rough ER, Golgi Cisternae, Chlorophyll Plastids & Primordial Coacervate
+   EVOLVE — ACT 1 AAA DARKFIELD-DIC OPTICAL MICROSCOPY & BOUNCE-LIGHT ENGINE (v2.7.0)
+   - WebGL2 4x MSAA HalfFloat HDR + Resolved Depth SSAO + Guarded Multi-Mip Bloom
+   - Khronos/Three.js r170 AgX Filmic Tone Mapping + Coastline coastGrade()
+   - Baked 2.5D Paged Bounce-Light Volume (synced from marginsystems/bounce-light)
+   - True Sculpted 3D Antiparallel B-DNA Double Helices & 3D RNA Ribonucleotide Ribbons
+   - Rich Benthic Hydrothermal Vent Environment, Water Caustics & Atmospheric Side Fog
    - Viscous Low-Reynolds-Number Stokes Cytoplasmic Flow + Brownian Micro-Tremor
-     (ZERO cartoon spinning, ZERO rubber wobble, ZERO mouse wake!)
-   - True Biological Morphogenesis Upgrade Animations:
-     • Membrane: smooth Coacervate->Protocell crystallization + inward lipid vesicle
-       fusion stream + traveling bilayer polymerization wave + progressive cortex density
-     • Organelles: curved endomembrane budding & radial optical maturation
-     • Nucleus: chromatin spiral condensation & nuclear envelope unfurling
-     • Eukaryotic Cell (Rough ER): multi-tier sequential perinuclear lamellar unfurling
-     • Mitochondria: real Endosymbiosis engulfment (0->1) & Binary Fission (x2+)
    ========================================================================== */
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -282,309 +291,24 @@ const readBioState = () => {
 const getStageInfo = (s) => {
   if (!s.isOozeAct) {
     const sp = s.species.charAt(0).toUpperCase() + s.species.slice(1);
-    return { stage: `${sp} · Slide Archive`, mode: "DIC OPTICS", baseMag: 220 };
+    return { stage: `${sp} · Slide Archive`, mode: "DARKFIELD DIC", baseMag: 220 };
   }
-  if (s.evoTier >= 4) return { stage: "Multicellular Blastula", mode: "NOMARSKI DIC", baseMag: 200 };
+  if (s.evoTier >= 4) return { stage: "Multicellular Blastula", mode: "DARKFIELD DIC", baseMag: 200 };
   if (s.evoTier >= 3) {
     const map = { animal: "Phagocytic Eukaryote", plant: "Photosynthetic Eukaryote", fungi: "Chitinous Eukaryote" };
-    return { stage: map[s.kingdom] || "Specialized Eukaryote", mode: "NOMARSKI DIC", baseMag: 320 };
+    return { stage: map[s.kingdom] || "Specialized Eukaryote", mode: "DARKFIELD DIC", baseMag: 320 };
   }
-  if (s.evoTier >= 2) return { stage: "Mitotic Diploid Cell", mode: "NOMARSKI DIC", baseMag: 360 };
-  if (s.mitochondria > 0) return { stage: "Energetic Eukaryote", mode: "NOMARSKI DIC", baseMag: 420 };
-  if (s.eukaryotic > 0) return { stage: "Eukaryotic Cell", mode: "NOMARSKI DIC", baseMag: 460 };
-  if (s.nucleus > 0) return { stage: "Nucleated Cell", mode: "NOMARSKI DIC", baseMag: 500 };
-  if (s.organelles > 0) return { stage: "Prokaryotic Protocell", mode: "NOMARSKI DIC", baseMag: 540 };
-  if (s.membranes > 0) return { stage: "Lipid Protocell", mode: "DIC · OIL", baseMag: 580 };
-  if (s.dna > 0) return { stage: "Primordial Nucleic Soup", mode: "DIC · OIL", baseMag: 630 };
-  return { stage: "Primordial Wet-Mount", mode: "DIC OIL", baseMag: 600 };
+  if (s.evoTier >= 2) return { stage: "Mitotic Diploid Cell", mode: "DARKFIELD DIC", baseMag: 360 };
+  if (s.mitochondria > 0) return { stage: "Energetic Eukaryote", mode: "DARKFIELD DIC", baseMag: 420 };
+  if (s.eukaryotic > 0) return { stage: "Eukaryotic Cell", mode: "DARKFIELD DIC", baseMag: 460 };
+  if (s.nucleus > 0) return { stage: "Nucleated Cell", mode: "DARKFIELD DIC", baseMag: 500 };
+  if (s.organelles > 0) return { stage: "Prokaryotic Protocell", mode: "DARKFIELD DIC", baseMag: 540 };
+  if (s.membranes > 0) return { stage: "Lipid Protocell", mode: "DARKFIELD OIL", baseMag: 580 };
+  if (s.dna > 0) return { stage: "Primordial Nucleic Soup", mode: "DARKFIELD OIL", baseMag: 630 };
+  return { stage: "Primordial Wet-Mount", mode: "DARKFIELD OIL", baseMag: 600 };
 };
 
-/* ==========================================================================
-   WEBGL2 4× MSAA OPTICAL MICROSCOPE LENS & sCMOS CAMERA SENSOR PIPELINE
-   ========================================================================== */
-class OpticalMicroscopePipeline {
-  constructor(renderer) {
-    this.renderer = renderer;
-    this.enabled = false;
-    this.width = 1;
-    this.height = 1;
-    this.mips = [];
-    this.sceneRT = null;
-
-    try {
-      const gl = renderer.getContext();
-      const isWebGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
-      if (!isWebGL2) return;
-      const extFloat = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
-      if (!extFloat) return;
-
-      this.fsScene = new THREE.Scene();
-      this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-      const quadGeo = new THREE.PlaneGeometry(2, 2);
-
-      const baseVert = `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = vec4(position.xy, 0.0, 1.0);
-        }
-      `;
-
-      this.prefilterMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tInput: { value: null },
-          uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
-          uThreshold: { value: 0.92 },
-          uKnee: { value: 0.25 },
-        },
-        vertexShader: baseVert,
-        fragmentShader: `
-          uniform sampler2D tInput;
-          uniform vec2 uTexel;
-          uniform float uThreshold;
-          uniform float uKnee;
-          varying vec2 vUv;
-          vec3 prefilter(vec3 c) {
-            float br = max(c.r, max(c.g, c.b));
-            float soft = clamp(br - uThreshold + uKnee, 0.0, 2.0 * uKnee);
-            soft = (soft * soft) / (4.0 * uKnee + 1e-5);
-            float contrib = max(soft, br - uThreshold) / max(br, 1e-5);
-            return c * max(contrib, 0.0);
-          }
-          void main() {
-            vec2 d = uTexel;
-            vec3 a = prefilter(texture2D(tInput, vUv + vec2(-1.5,  1.5) * d).rgb);
-            vec3 b = prefilter(texture2D(tInput, vUv + vec2( 1.5,  1.5) * d).rgb);
-            vec3 c = prefilter(texture2D(tInput, vUv + vec2(-1.5, -1.5) * d).rgb);
-            vec3 e = prefilter(texture2D(tInput, vUv + vec2( 1.5, -1.5) * d).rgb);
-            vec3 f = prefilter(texture2D(tInput, vUv).rgb);
-            gl_FragColor = vec4((a + b + c + e + f * 2.0) * (1.0 / 6.0), 1.0);
-          }
-        `,
-        depthTest: false,
-        depthWrite: false,
-      });
-
-      this.downMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tInput: { value: null },
-          uTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) },
-        },
-        vertexShader: baseVert,
-        fragmentShader: `
-          uniform sampler2D tInput;
-          uniform vec2 uTexel;
-          varying vec2 vUv;
-          void main() {
-            vec2 d = uTexel;
-            vec3 col = texture2D(tInput, vUv).rgb * 0.25;
-            col += texture2D(tInput, vUv + vec2(-d.x, -d.y)).rgb * 0.1875;
-            col += texture2D(tInput, vUv + vec2( d.x, -d.y)).rgb * 0.1875;
-            col += texture2D(tInput, vUv + vec2(-d.x,  d.y)).rgb * 0.1875;
-            col += texture2D(tInput, vUv + vec2( d.x,  d.y)).rgb * 0.1875;
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `,
-        depthTest: false,
-        depthWrite: false,
-      });
-
-      this.upMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tInput: { value: null },
-          uTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
-        },
-        vertexShader: baseVert,
-        fragmentShader: `
-          uniform sampler2D tInput;
-          uniform vec2 uTexel;
-          varying vec2 vUv;
-          void main() {
-            vec2 d = uTexel * 1.1;
-            vec3 s = texture2D(tInput, vUv).rgb * 4.0;
-            s += (texture2D(tInput, vUv + vec2(-d.x, 0.0)).rgb + texture2D(tInput, vUv + vec2(d.x, 0.0)).rgb
-                + texture2D(tInput, vUv + vec2(0.0, -d.y)).rgb + texture2D(tInput, vUv + vec2(0.0, d.y)).rgb) * 2.0;
-            s += texture2D(tInput, vUv + vec2(-d.x, -d.y)).rgb + texture2D(tInput, vUv + vec2(d.x, -d.y)).rgb
-               + texture2D(tInput, vUv + vec2(-d.x,  d.y)).rgb + texture2D(tInput, vUv + vec2(d.x,  d.y)).rgb;
-            gl_FragColor = vec4(s * (1.0 / 16.0), 1.0);
-          }
-        `,
-        blending: THREE.AdditiveBlending,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-      });
-
-      this.compositeMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tScene: { value: null },
-          tBloom: { value: null },
-          uTime: { value: 0 },
-          uTexel: { value: new THREE.Vector2(1 / 1440, 1 / 820) },
-          uScatterStrength: { value: 0.042 },
-        },
-        vertexShader: baseVert,
-        fragmentShader: `
-          uniform sampler2D tScene;
-          uniform sampler2D tBloom;
-          uniform float uTime;
-          uniform vec2 uTexel;
-          uniform float uScatterStrength;
-          varying vec2 vUv;
-
-          float hash12(vec2 p) {
-            vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-            p3 += dot(p3, p3.yzx + 33.33);
-            return fract((p3.x + p3.y) * p3.z);
-          }
-
-          vec3 photoCurve(vec3 x) {
-            x = max(x, vec3(0.0));
-            return (x * (1.0 + x * 0.18)) / (1.0 + x * 0.34);
-          }
-
-          void main() {
-            vec2 centered = vUv - 0.5;
-            float r2 = dot(centered, centered);
-
-            // Lateral chromatic aberration at lens periphery
-            vec2 ca = centered * (r2 * 0.0024);
-            vec3 col;
-            col.r = texture2D(tScene, vUv + ca).r;
-            col.g = texture2D(tScene, vUv).g;
-            col.b = texture2D(tScene, vUv - ca).b;
-
-            // Subtle Nomarski optical shear micro-contrast
-            vec2 shearStep = vec2(-0.72, 0.69) * uTexel * 1.1;
-            float lNW = dot(texture2D(tScene, vUv + shearStep).rgb, vec3(0.3, 0.59, 0.11));
-            float lSE = dot(texture2D(tScene, vUv - shearStep).rgb, vec3(0.3, 0.59, 0.11));
-            float dicEdge = clamp((lNW - lSE) * 0.22, -0.05, 0.05);
-            col += vec3(dicEdge * 0.95, dicEdge * 0.98, dicEdge * 0.92);
-
-            col += texture2D(tBloom, vUv).rgb * uScatterStrength;
-
-            // Stationary Köhler condenser illumination cone & wide-field lens falloff
-            float diagGrad = clamp(0.5 - (centered.x * 0.58 - centered.y * 0.52), 0.0, 1.0);
-            vec3 kohlerTint = mix(vec3(0.91, 0.94, 0.92), vec3(1.045, 1.04, 0.995), diagGrad);
-            float condenserVig = smoothstep(1.08, 0.10, r2 * 1.32);
-            col *= kohlerTint * mix(0.81, 1.015, condenserVig);
-
-            vec3 mapped = photoCurve(col);
-            vec3 srgb = pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2));
-
-            // Authentic sCMOS microscope camera photon shot grain
-            float frameSeed = fract(floor(uTime * 18.0) * 0.371);
-            float nLuma = hash12(gl_FragCoord.xy + frameSeed * 193.7) - 0.5;
-            float nChroma = hash12(gl_FragCoord.xy * 1.37 + frameSeed * 419.3) - 0.5;
-            srgb += vec3(nLuma * 0.015 + nChroma * 0.004, nLuma * 0.014, nLuma * 0.015 - nChroma * 0.004);
-
-            gl_FragColor = vec4(clamp(srgb, 0.0, 1.0), 1.0);
-          }
-        `,
-        depthTest: false,
-        depthWrite: false,
-      });
-
-      this.fsQuad = new THREE.Mesh(quadGeo, this.compositeMat);
-      this.fsScene.add(this.fsQuad);
-      this.enabled = true;
-    } catch {
-      this.enabled = false;
-    }
-  }
-
-  resize(w, h, dpr) {
-    if (!this.enabled) return;
-    const pw = Math.max(2, Math.floor(w * dpr));
-    const ph = Math.max(2, Math.floor(h * dpr));
-    if (pw === this.width && ph === this.height) return;
-    this.width = pw;
-    this.height = ph;
-
-    if (this.sceneRT) this.sceneRT.dispose();
-    for (const m of this.mips) m.dispose();
-    this.mips = [];
-
-    const gl = this.renderer.getContext();
-    const maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
-    this.sceneRT = new THREE.WebGLRenderTarget(pw, ph, {
-      type: THREE.HalfFloatType,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      samples: maxSamples,
-      depthBuffer: true,
-    });
-
-    let mw = pw;
-    let mh = ph;
-    for (let i = 0; i < 4; i++) {
-      mw = Math.max(2, Math.floor(mw / 2));
-      mh = Math.max(2, Math.floor(mh / 2));
-      this.mips.push(
-        new THREE.WebGLRenderTarget(mw, mh, {
-          type: THREE.HalfFloatType,
-          minFilter: THREE.LinearFilter,
-          magFilter: THREE.LinearFilter,
-          depthBuffer: false,
-          stencilBuffer: false,
-        })
-      );
-    }
-    this.compositeMat.uniforms.uTexel.value.set(1 / pw, 1 / ph);
-  }
-
-  render(scene, camera, timeSec = 0) {
-    if (!this.enabled || !this.sceneRT || this.mips.length < 4) {
-      this.renderer.render(scene, camera);
-      return;
-    }
-    const r = this.renderer;
-    const prevTone = r.toneMapping;
-    const prevAutoClear = r.autoClear;
-    r.toneMapping = THREE.NoToneMapping;
-
-    r.setRenderTarget(this.sceneRT);
-    r.autoClear = true;
-    r.render(scene, camera);
-
-    this.fsQuad.material = this.prefilterMat;
-    this.prefilterMat.uniforms.tInput.value = this.sceneRT.texture;
-    this.prefilterMat.uniforms.uTexel.value.set(1 / this.width, 1 / this.height);
-    r.setRenderTarget(this.mips[0]);
-    r.render(this.fsScene, this.fsCam);
-
-    this.fsQuad.material = this.downMat;
-    for (let i = 1; i < this.mips.length; i++) {
-      const prev = this.mips[i - 1];
-      this.downMat.uniforms.tInput.value = prev.texture;
-      this.downMat.uniforms.uTexel.value.set(1 / prev.width, 1 / prev.height);
-      r.setRenderTarget(this.mips[i]);
-      r.render(this.fsScene, this.fsCam);
-    }
-
-    this.fsQuad.material = this.upMat;
-    r.autoClear = false;
-    for (let i = this.mips.length - 1; i > 0; i--) {
-      const src = this.mips[i];
-      const dst = this.mips[i - 1];
-      this.upMat.uniforms.tInput.value = src.texture;
-      this.upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
-      r.setRenderTarget(dst);
-      r.render(this.fsScene, this.fsCam);
-    }
-
-    r.autoClear = true;
-    this.fsQuad.material = this.compositeMat;
-    this.compositeMat.uniforms.tScene.value = this.sceneRT.texture;
-    this.compositeMat.uniforms.tBloom.value = this.mips[0].texture;
-    this.compositeMat.uniforms.uTime.value = timeSec;
-    r.setRenderTarget(null);
-    r.render(this.fsScene, this.fsCam);
-
-    r.toneMapping = prevTone;
-    r.autoClear = prevAutoClear;
-  }
-}
+/* OpticalMicroscopePipeline imported from ./optical-post.js */
 
 /* ---------- Helper Geometries ---------- */
 function buildCurvedCiliumGeometry() {
@@ -645,72 +369,46 @@ function buildOrganicReliefGeo(width, height, segs = 12, dome = 0.07) {
 }
 
 /* ==========================================================================
-   TRUE PHOTOGRAMMETRY DIC & SNELL'S-LAW OPTICAL SHADERS
+   SHARED 2.5D BAKED BOUNCE-LIGHT UNIFORMS + AAA DARKFIELD-DIC OPTICAL SHADERS
    ========================================================================== */
 
-// 1. Instanced 1000× Photogrammetry Biopolymer Shader (RNA Filaments & Supercoiled B-DNA Chromatin!)
-//    Viscous fluid flex + 5'->3' linear polymerization growth + optical Z-slice depth softness!
-function createInstancedPhotoBiopolymerMaterial(tex, { opacity = 0.92, flexAmp = 0.020, tint = 0xffffff } = {}) {
-  return new THREE.ShaderMaterial({
+const BOUNCE_UNIFORMS = createBounceUniforms({
+  diffuseGain: 1.38,
+  ambientFloor: 0.14,
+  specularGain: 0.68,
+  wetSpecularBoost: 1.55,
+  wetRoadSheen: 0.58,
+  clearcoatGain: 0.78,
+});
+
+// Soft grounded cytoplasmic contact Ambient Occlusion shadow disc underneath organelles
+const _sharedAoQuadGeo = new THREE.PlaneGeometry(1.0, 1.0);
+function createContactAoMesh(width, height, opacity = 0.44, zOffset = -0.055) {
+  const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      tMap: { value: tex },
-      uTime: { value: 0 },
-      uOpacity: { value: opacity },
-      uFlexAmp: { value: flexAmp },
-      uTint: { value: new THREE.Color(tint) },
-    },
-    vertexShader: `
-      uniform float uTime;
-      uniform float uFlexAmp;
-      attribute float aPhase;
-      attribute float aGrowth;
-      varying vec2 vUv;
-      varying float vFocusAtten;
-      varying float vGrowth;
-      void main() {
-        vUv = uv;
-        vGrowth = aGrowth;
-        vec3 p = position;
-        // Subtle viscous fluid flexion (like real microscopic polymers in high-viscosity cytoplasm!)
-        float bend = sin(uv.y * 4.8 + uTime * 1.15 + aPhase) * uFlexAmp;
-        float bend2 = cos(uv.x * 4.2 - uTime * 0.95 + aPhase * 1.3) * uFlexAmp * 0.7;
-        p.x += bend;
-        p.y += bend2;
-        vec4 worldPos = modelMatrix * instanceMatrix * vec4(p, 1.0);
-        // Subtle real microscope shallow-DOF focal-slice attenuation for off-plane Z strands
-        vFocusAtten = mix(1.0, 0.82, clamp(abs(worldPos.z) / 0.65, 0.0, 1.0));
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
+    uniforms: { uOpacity: { value: opacity } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `
-      uniform sampler2D tMap;
       uniform float uOpacity;
-      uniform vec3 uTint;
       varying vec2 vUv;
-      varying float vFocusAtten;
-      varying float vGrowth;
       void main() {
-        vec4 s = texture2D(tMap, vUv);
-        if (s.a < 0.015) discard;
-        // 5' -> 3' linear ribonucleotide polymerization unfurl on newly synthesized strands
-        float polyFront = vGrowth * 1.18 - 0.06;
-        float polyMask = vGrowth >= 0.995 ? 1.0 : smoothstep(vUv.x - 0.14, vUv.x + 0.04, polyFront);
-        if (polyMask < 0.01) discard;
-        // Subtle luminous polymerization tip right at the active 3' growing end
-        float tip = vGrowth >= 0.995 ? 0.0 : exp(-pow((vUv.x - polyFront) / 0.09, 2.0)) * (1.0 - vGrowth) * 0.45;
-        // Beer-Lambert optical density micro-contrast so polymers stay crisp & photographic over granular cytoplasm
-        vec3 col = clamp((s.rgb - 0.54) * 1.38 + 0.44, 0.0, 1.0) * uTint;
-        col = mix(col, vec3(0.94, 0.96, 0.84), tip);
-        gl_FragColor = vec4(col, s.a * uOpacity * vFocusAtten * polyMask);
+        float d = length((vUv - 0.5) * 2.0);
+        if (d > 1.0) discard;
+        float falloff = smoothstep(1.0, 0.12, d);
+        float a = falloff * falloff * uOpacity;
+        gl_FragColor = vec4(0.014, 0.032, 0.028, a);
       }
     `,
   });
+  const m = new THREE.Mesh(_sharedAoQuadGeo, mat);
+  m.scale.set(width, height, 1);
+  m.position.set(0.055, -0.055, zOffset);
+  m.renderOrder = 2;
+  return m;
 }
 
-// 2. 1000× DIC Photogrammetry Organelle Relief Material (radial unfurl + Drp1 binary fission waist pinch!)
+// 2. 1000x Photogrammetry Organelle Relief Material (Bounce-lit + Oblique Key/Rim + ATP/Chlorophyll Glow + Drp1 Pinch!)
 function createOrganellePhotoMaterial(
   tex,
   {
@@ -720,6 +418,10 @@ function createOrganellePhotoMaterial(
     radialUnfurl = false,
     innerHole = 0.0,
     tint = 0xffffff,
+    emissiveTint = 0x000000,
+    emissiveGain = 0.0,
+    rimColor = 0x7ad4b6,
+    rimStrength = 0.28,
   } = {}
 ) {
   return new THREE.ShaderMaterial({
@@ -727,6 +429,7 @@ function createOrganellePhotoMaterial(
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
+      ...BOUNCE_UNIFORMS,
       tMap: { value: tex },
       uTime: { value: 0 },
       uPhase: { value: Math.random() * 6.28 },
@@ -739,6 +442,10 @@ function createOrganellePhotoMaterial(
       uPinch: { value: 0.0 },
       uFlash: { value: 0.0 },
       uTint: { value: new THREE.Color(tint) },
+      uEmissiveTint: { value: new THREE.Color(emissiveTint) },
+      uEmissiveGain: { value: emissiveGain },
+      uRimCol: { value: new THREE.Color(rimColor) },
+      uRimStrength: { value: rimStrength },
     },
     vertexShader: `
       uniform float uTime;
@@ -747,11 +454,12 @@ function createOrganellePhotoMaterial(
       uniform float uPulseAmp;
       uniform float uPinch;
       varying vec2 vUv;
-      varying float vWave;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       void main() {
         vUv = uv;
         vec3 p = position;
-        // Real Drp1 fission constriction furrow pinching mitochondrion waist into figure-8 before scission!
         if (uPinch > 0.001) {
           float waist = exp(-pow(p.x * 4.6, 2.0));
           p.y *= (1.0 - uPinch * 0.66 * waist);
@@ -762,12 +470,19 @@ function createOrganellePhotoMaterial(
         p.xy *= breathe;
         p.x += w1;
         p.y += cos(p.x * 3.4 - uTime * 0.95 + uPhase) * uWobbleAmp * 0.8;
-        vWave = w1;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vViewDirW = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: `
+      ${EVOLVE_BOUNCE_GLSL}
       uniform sampler2D tMap;
+      uniform float uTime;
+      uniform float uPhase;
       uniform float uOpacity;
       uniform float uUnfurl;
       uniform float uRadialUnfurl;
@@ -775,7 +490,14 @@ function createOrganellePhotoMaterial(
       uniform float uPinch;
       uniform float uFlash;
       uniform vec3 uTint;
+      uniform vec3 uEmissiveTint;
+      uniform float uEmissiveGain;
+      uniform vec3 uRimCol;
+      uniform float uRimStrength;
       varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       void main() {
         vec4 s = texture2D(tMap, vUv);
         if (s.a < 0.012) discard;
@@ -783,26 +505,58 @@ function createOrganellePhotoMaterial(
         vec2 c = (vUv - 0.5) * 2.0;
         float r = length(c);
 
-        // Radial biological morphogenesis unfurl (e.g. Rough ER cascading outward from nuclear envelope!)
         float unfurlMask = 1.0;
+        float growthCrest = 0.0;
         if (uRadialUnfurl > 0.5 && uUnfurl < 0.999) {
           float front = mix(uInnerHole, 1.08, uUnfurl);
           unfurlMask = smoothstep(front + 0.14, front - 0.06, r);
-          float growthCrest = exp(-pow((r - front) / 0.055, 2.0)) * (1.0 - uUnfurl) * 0.35;
-          s.rgb = mix(s.rgb, vec3(0.95, 0.97, 0.90), growthCrest);
+          growthCrest = exp(-pow((r - front) / 0.055, 2.0)) * (1.0 - uUnfurl) * 0.55;
         } else if (uUnfurl < 0.999) {
           unfurlMask = smoothstep(0.0, 1.0, uUnfurl);
         }
 
-        vec3 col = s.rgb * uTint;
-        // Optical refraction cleavage septum along active Drp1 fission furrow!
+        // Crisp sculptural 3D illumination over the 1000x photogrammetry plate
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(vViewDirW);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndv, 2.6);
+
+        // Preserve rich photogrammetry detail with subtle micro-contrast for AgX linear pipeline
+        vec3 baseCol = max(s.rgb, vec3(0.0)) * uTint;
+        vec3 Lkey = normalize(vec3(-0.56, 0.58, 0.59));
+        float keyDiff = 0.58 + 0.52 * max(dot(N, Lkey), 0.0);
+        vec3 H = normalize(Lkey + V);
+        float spec = pow(max(dot(N, H), 0.0), 30.0) * 0.24;
+
+        // Baked 2.5D Paged Bounce Light (catches warm ATP / hydrothermal amber & emerald bounce!)
+        vec3 bDiff;
+        vec3 bSpec;
+        evalEvolveBounce(vWorldPos, N, V, baseCol, 0.34, 0.90, bDiff, bSpec);
+
+        // Subtle curved-dome peripheral AO darkening right at the outer silhouette tuck
+        float rimAo = mix(0.68, 1.0, smoothstep(0.96, 0.38, r));
+        vec3 col = baseCol * vec3(0.68, 0.73, 0.67) * keyDiff * rimAo
+                 + bDiff * 0.58
+                 + vec3(0.95, 0.97, 0.90) * spec
+                 + bSpec * 0.68
+                 + uRimCol * fresnel * uRimStrength;
+
+        // Living bioenergetic inner glow (ATP mitochondrial cristae / chlorophyll thylakoids!)
+        if (uEmissiveGain > 0.001) {
+          float pulse = 0.84 + 0.16 * sin(uTime * 2.1 + uPhase);
+          float lumaTex = dot(s.rgb, vec3(0.3, 0.55, 0.15));
+          float coreMask = smoothstep(0.88, 0.18, r);
+          col += uEmissiveTint * uEmissiveGain * 0.72 * pulse * coreMask * (0.45 + 0.75 * lumaTex);
+        }
+
         if (uPinch > 0.01) {
           float septum = exp(-pow(c.x * 7.0, 2.0)) * uPinch;
           float septumEdge = exp(-pow((abs(c.x) - 0.07) * 14.0, 2.0)) * uPinch;
-          col = mix(col, vec3(0.20, 0.14, 0.07), septum * 0.62);
-          col = mix(col, vec3(0.96, 0.94, 0.80), septumEdge * 0.38);
+          col = mix(col, vec3(0.14, 0.08, 0.03), septum * 0.68);
+          col += vec3(1.15, 0.92, 0.52) * septumEdge * 0.48;
         }
-        col = mix(col, vec3(0.92, 0.88, 0.70), uFlash * 0.22);
+        col += vec3(0.85, 0.96, 0.76) * growthCrest;
+        col += vec3(0.96, 0.88, 0.62) * uFlash * 0.34;
 
         float alpha = s.a * uOpacity * unfurlMask;
         if (alpha < 0.008) discard;
@@ -812,12 +566,13 @@ function createOrganellePhotoMaterial(
   });
 }
 
-// 3. Real Golden-Amber Lipid Nutrient Droplet (IOR=1.47 ball-lens optics matching real hero micrograph!)
+// 3. Glowing Golden-Amber Refractive Lipid Nutrient Droplet (IOR=1.47 ball-lens + bounce light + HDR caustic core!)
 function createOpticalLipidDropletMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: true,
     uniforms: {
+      ...BOUNCE_UNIFORMS,
       uTime: { value: 0 },
       uDicDir: { value: DIC_SHEAR_DIR },
     },
@@ -825,45 +580,56 @@ function createOpticalLipidDropletMaterial() {
       uniform float uTime;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       void main() {
         vec3 p = position;
         float wobble = sin(p.x * 8.0 + uTime * 1.8) * cos(p.y * 8.0 - uTime * 1.5) * 0.010;
         vec3 displaced = p + normal * wobble;
-        vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+        vec4 wp = modelMatrix * vec4(displaced, 1.0);
+        vec4 mvPos = viewMatrix * wp;
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vViewDirW = normalize(cameraPosition - wp.xyz);
         vNormalV = normalize(normalMatrix * normal);
         vViewDirV = normalize(-mvPos.xyz);
         gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: `
+      ${EVOLVE_BOUNCE_GLSL}
       uniform vec2 uDicDir;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       void main() {
         vec3 N = normalize(vNormalV);
         vec3 V = normalize(vViewDirV);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
         float dic = dot(normalize(N.xy + vec2(1e-4)), uDicDir);
 
-        vec3 richGold = vec3(0.76, 0.66, 0.19);
-        vec3 deepOliveGold = vec3(0.30, 0.25, 0.06);
-        vec3 causticCream = vec3(1.00, 0.98, 0.78);
+        vec3 richGold = vec3(0.95, 0.72, 0.16);
+        vec3 deepAmber = vec3(0.28, 0.16, 0.03);
+        vec3 causticCream = vec3(1.55, 1.32, 0.72);
 
-        float grad = clamp(0.46 + dic * 0.44 + ndv * 0.28, 0.0, 1.0);
-        vec3 body = mix(deepOliveGold, richGold, grad);
-        float lensFocus = pow(clamp(ndv * 0.78 + dic * 0.40, 0.0, 1.0), 3.0);
-        body = mix(body, causticCream, lensFocus * 0.76);
+        float grad = clamp(0.42 + dic * 0.42 + ndv * 0.34, 0.0, 1.0);
+        vec3 body = mix(deepAmber, richGold, grad);
+        float lensFocus = pow(clamp(ndv * 0.80 + dic * 0.38, 0.0, 1.0), 2.8);
+        body = mix(body, causticCream, lensFocus * 0.82);
 
-        float beckeThresh = 0.54 - dic * 0.08;
-        float darkBecke = smoothstep(beckeThresh, 0.16, ndv);
-        vec3 beckeCol = vec3(0.055, 0.068, 0.042);
-        vec3 col = mix(body, beckeCol, darkBecke * 0.95);
+        // Luminous iridescent darkfield refraction rim (replaces dark flat ring on deep backdrop!)
+        float fresnel = pow(1.0 - ndv, 2.8);
+        vec3 rimGlow = vec3(1.38, 1.05, 0.42) * fresnel * (0.72 + max(dic, 0.0) * 0.45);
 
-        float outerPhase = smoothstep(0.20, 0.03, ndv);
-        col = mix(col, vec3(0.92, 0.94, 0.84), outerPhase * max(dic, 0.0) * 0.55);
+        vec3 bDiff;
+        vec3 bSpec;
+        evalEvolveBounce(vWorldPos, normalize(vWorldNormal), normalize(vViewDirW), richGold, 0.14, 1.15, bDiff, bSpec);
 
-        float spec = pow(max(dot(N, normalize(vec3(uDicDir * 0.72, 0.70))), 0.0), 26.0);
-        col += vec3(0.44, 0.42, 0.24) * spec;
+        float spec = pow(max(dot(N, normalize(vec3(uDicDir * 0.72, 0.70))), 0.0), 34.0);
+        vec3 col = body + bDiff * 0.55 + bSpec + rimGlow + vec3(1.25, 1.15, 0.68) * spec;
 
         gl_FragColor = vec4(col, 0.98);
       }
@@ -871,13 +637,13 @@ function createOpticalLipidDropletMaterial() {
   });
 }
 
-// 4. Living Cell Plasma Membrane Envelope (with progressive bilayer maturation & traveling upgrade wave!)
+// 4. Living Iridescent Bio-Glass Cell Plasma Membrane Envelope (Bounce-lit + Clearcoat Fresnel + Double Bilayer!)
 function createDICMembraneMaterial({
-  tint = new THREE.Color(0xc2ccb8),
-  beckeColor = new THREE.Color(0x161c17),
-  highlightColor = new THREE.Color(0xf8fbf2),
-  centerAlpha = 0.02,
-  edgeAlpha = 0.96,
+  tint = new THREE.Color(0x6fb89e),
+  beckeColor = new THREE.Color(0x0c1e1b),
+  highlightColor = new THREE.Color(0xd8f6e8),
+  centerAlpha = 0.03,
+  edgeAlpha = 0.95,
   wobbleAmp = 0.90,
 } = {}) {
   return new THREE.ShaderMaterial({
@@ -885,6 +651,7 @@ function createDICMembraneMaterial({
     depthWrite: false,
     side: THREE.FrontSide,
     uniforms: {
+      ...BOUNCE_UNIFORMS,
       uTime: { value: 0 },
       uPulse: { value: 0 },
       uUpgradeWave: { value: 0 },
@@ -917,6 +684,9 @@ function createDICMembraneMaterial({
       uniform float uWobbleAmp;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       varying vec3 vLocalPos;
       varying float vAng;
 
@@ -932,13 +702,11 @@ function createDICMembraneMaterial({
         float w2 = sin(p.y * 4.1 + p.z * 3.4 + uTime * 1.05) * 0.013;
         float breathe = sin(uTime * 0.95) * 0.010 + uPulse * 0.032;
 
-        // Traveling multi-lobe phospholipid polymerization wave around perimeter on Membrane upgrade!
         float upWave = (sin(ang * 5.0 - uTime * 9.5) * 0.034 + cos(ang * 8.0 + uTime * 7.2) * 0.018) * uUpgradeWave;
 
         float dRip = distance(normalize(p), normalize(uRipplePos));
         float rip = sin(dRip * 8.5 - uRippleTime * 7.5) * exp(-dRip * 2.1) * uRippleAmp * 0.045;
 
-        // Silky cylindrical focal-plane endocytic / phagocytic invagination cup (zero front-face folding!)
         float rXY = length(p.xy);
         vec2 pDir = p.xy / max(rXY, 1e-4);
         vec2 cDir = normalize(uCupPos.xy + vec2(1e-4));
@@ -956,13 +724,18 @@ function createDICMembraneMaterial({
           -sin(p.y * 2.2 - uTime * 0.65) * 0.05 * uWobbleAmp,
           sin(p.z * 3.6 + uTime * 0.9) * 0.03 * uWobbleAmp
         ));
-        vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+        vec4 wp = modelMatrix * vec4(displaced, 1.0);
+        vec4 mvPos = viewMatrix * wp;
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * nPerturb);
+        vViewDirW = normalize(cameraPosition - wp.xyz);
         vNormalV = normalize(normalMatrix * nPerturb);
         vViewDirV = normalize(-mvPos.xyz);
         gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: `
+      ${EVOLVE_BOUNCE_GLSL}
       uniform float uTime;
       uniform float uUpgradeWave;
       uniform float uMemLevel;
@@ -977,6 +750,9 @@ function createDICMembraneMaterial({
       uniform vec2 uDicDir;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       varying vec3 vLocalPos;
       varying float vAng;
 
@@ -985,40 +761,49 @@ function createDICMembraneMaterial({
         vec3 V = normalize(vViewDirV);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
         float dic = dot(normalize(N.xy + vec2(1e-4)), uDicDir);
+        float fresnel = pow(1.0 - ndv, 3.0);
 
-        // Bilayer visibly thickens & develops crisp double-leaflet refraction as Membrane level grows!
         float lvl = clamp((uMemLevel - 1.0) / 5.0, 0.0, 1.0);
         float rimThick = mix(0.24, 0.34, lvl);
 
-        float innerBright = exp(-pow((ndv - (rimThick + 0.05)) / 0.075, 2.0));
-        // Secondary inner bilayer leaflet line becomes visibly distinct from Membrane x2+!
-        float secondLeaflet = exp(-pow((ndv - (rimThick + 0.12)) / 0.032, 2.0)) * lvl * 0.55;
-        float beckeBand = smoothstep(rimThick, 0.09, ndv) * smoothstep(0.0, 0.045, ndv);
-        float outerRim = smoothstep(0.19, 0.015, ndv);
+        float innerBright = exp(-pow((ndv - (rimThick + 0.05)) / 0.085, 2.0));
+        float secondLeaflet = exp(-pow((ndv - (rimThick + 0.13)) / 0.035, 2.0)) * lvl * 0.58;
+        float beckeBand = smoothstep(rimThick, 0.10, ndv) * smoothstep(0.0, 0.055, ndv);
+        float outerRim = smoothstep(0.24, 0.02, ndv);
 
         float micro = sin(vLocalPos.x * 42.0 + vLocalPos.y * 34.0 + uTime * 0.3) * 0.5 + 0.5;
-        vec3 col = uTint;
+        vec3 col = uTint * 0.62;
 
-        col = mix(col, uHighCol, innerBright * (0.44 + max(dic, 0.0) * 0.44));
-        col = mix(col, uBeckeCol * 1.45, secondLeaflet);
+        // Luminous iridescent glass-lipid outer bilayer (catches darkfield rim light & HDR shimmer!)
+        col = mix(col, uHighCol * 1.15, innerBright * (0.48 + max(dic, 0.0) * 0.44));
+        col = mix(col, uBeckeCol, beckeBand * 0.56);
+        col = mix(col, uHighCol * 0.72, secondLeaflet * 0.65);
 
-        float beckeStr = (0.90 - dic * 0.12);
-        col = mix(col, uBeckeCol, beckeBand * clamp(beckeStr, 0.48, 0.96));
+        // Thin-film iridescent aquamarine-emerald outer Fresnel aura
+        vec3 iridOuter = mix(vec3(0.32, 0.78, 0.68), vec3(1.18, 1.24, 1.02), smoothstep(-0.35, 0.55, dic));
+        col = mix(col, iridOuter, outerRim * 0.82);
 
-        vec3 dicOuter = mix(uBeckeCol * 0.65, uHighCol, smoothstep(-0.18, 0.48, dic));
-        col = mix(col, dicOuter, outerRim * 0.78);
+        // Crisp oblique wet-membrane dome highlight + Baked 2.5D Bounce Light!
+        vec3 Nw = normalize(vWorldNormal);
+        vec3 Vw = normalize(vViewDirW);
+        vec3 Lkey = normalize(vec3(-0.56, 0.58, 0.59));
+        float domeSpec = pow(max(dot(Nw, normalize(Lkey + Vw)), 0.0), 42.0) * 0.55;
+        vec3 bDiff;
+        vec3 bSpec;
+        evalEvolveBounce(vWorldPos, Nw, Vw, uTint, 0.16, 1.25, bDiff, bSpec);
+        col += bDiff * 0.65 + bSpec * 1.35 + vec3(0.85, 0.96, 0.88) * domeSpec + iridOuter * fresnel * 0.42;
 
-        // Luminous traveling lipid-fusion optical wave around the rim during Membrane upgrade!
+        // Luminous traveling lipid-fusion wave around the rim on Membrane upgrade!
         float shimmerWave = (0.5 + 0.5 * sin(vAng * 4.0 - uTime * 10.0)) * uUpgradeWave;
-        col = mix(col, vec3(0.98, 0.99, 0.90), shimmerWave * (innerBright * 0.75 + outerRim * 0.65));
+        col += vec3(1.15, 1.32, 0.96) * shimmerWave * (innerBright * 0.85 + outerRim * 0.72);
 
-        col = mix(col, vec3(0.38, 0.64, 0.42), uFlash * (0.12 + outerRim * 0.40));
-        col = mix(col, vec3(0.86, 0.56, 0.20), uWarnFlash * (0.18 + outerRim * 0.58));
+        col = mix(col, vec3(0.45, 0.95, 0.62), uFlash * (0.14 + outerRim * 0.45));
+        col = mix(col, vec3(1.18, 0.72, 0.24), uWarnFlash * (0.18 + outerRim * 0.62));
 
-        float rimMask = max(max(beckeBand * 0.95, outerRim * 0.88), secondLeaflet * 0.65);
-        float alpha = mix(uCenterAlpha, uEdgeAlpha, clamp(rimMask + innerBright * 0.44, 0.0, 1.0));
+        float rimMask = max(max(beckeBand * 0.85, outerRim * 0.92), secondLeaflet * 0.62);
+        float alpha = mix(uCenterAlpha + domeSpec * 0.22, uEdgeAlpha, clamp(rimMask + innerBright * 0.48 + fresnel * 0.35, 0.0, 1.0));
         alpha *= (0.94 + micro * 0.06) * uCrystallize;
-        alpha = clamp(alpha + (uFlash + uWarnFlash + shimmerWave * 0.4) * 0.12, 0.0, 0.96);
+        alpha = clamp(alpha + (uFlash + uWarnFlash + shimmerWave * 0.4) * 0.14, 0.0, 0.96);
 
         gl_FragColor = vec4(col, alpha);
       }
@@ -1026,13 +811,14 @@ function createDICMembraneMaterial({
   });
 }
 
-// 5. Real 1000× Razor-Crisp Living Granular Cytoplasm Bed (BackSide + progressive cortical hyaline thickness!)
-function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.90, tintHex = 0xe8ece0) {
+// 5. Real 1000x Living Granular Cytoplasm Bed (Bounce-lit + Backlit Translucency + Cortical Cavity AO!)
+function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.92, tintHex = 0xcfdcc8) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.BackSide,
     uniforms: {
+      ...BOUNCE_UNIFORMS,
       tCyto: { value: cytoTex },
       uTime: { value: 0 },
       uPulse: { value: 0 },
@@ -1060,6 +846,9 @@ function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.90, tintHex = 0xe8
       uniform float uWobbleAmp;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       varying vec3 vLocalPos;
       void main() {
         vec3 p = position;
@@ -1083,13 +872,18 @@ function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.90, tintHex = 0xe8
         float cupLips = exp(-pow((angCup - 0.44) / 0.22, 2.0)) * 0.022 * uCupDepth * rimWeight;
         vec3 displaced = p + normal * ((w1 + w2 + breathe) * uWobbleAmp + rip + upWave + cupPocket + cupLips);
         vLocalPos = displaced;
-        vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+        vec4 wp = modelMatrix * vec4(displaced, 1.0);
+        vec4 mvPos = viewMatrix * wp;
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * (-normal));
+        vViewDirW = normalize(cameraPosition - wp.xyz);
         vNormalV = normalize(normalMatrix * (-normal));
         vViewDirV = normalize(-mvPos.xyz);
         gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: `
+      ${EVOLVE_BOUNCE_GLSL}
       uniform sampler2D tCyto;
       uniform float uTime;
       uniform float uOpacity;
@@ -1098,6 +892,9 @@ function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.90, tintHex = 0xe8
       uniform vec2 uDicDir;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       varying vec3 vLocalPos;
 
       void main() {
@@ -1109,29 +906,43 @@ function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.90, tintHex = 0xe8
         vec2 uv = vLocalPos.xy * 0.46 + 0.5 + vec2(sin(uTime * 0.10) * 0.018, cos(uTime * 0.08) * 0.015);
         vec3 raw = texture2D(tCyto, uv).rgb;
         float lum = dot(raw, vec3(0.30, 0.55, 0.15));
-        vec3 neutralGran = mix(vec3(lum), raw, 0.54);
-        vec3 crisp = clamp((neutralGran - 0.48) * 1.40 + 0.52, 0.0, 1.0);
-        vec3 gran = crisp * uTint * 1.08;
+        vec3 neutralGran = mix(vec3(lum), raw, 0.62);
+        vec3 crisp = clamp((neutralGran - 0.44) * 1.48 + 0.46, 0.02, 1.0);
 
-        // Clean hyaline clear ectoplasm band hugging the inner bilayer wall
-        float ectoplasm = smoothstep(0.42, 0.12, ndv);
-        vec3 hyalineCol = vec3(0.76, 0.79, 0.72);
-        gran = mix(gran, hyalineCol, ectoplasm * 0.60);
-        gran *= (0.91 + dic * 0.16 + ndv * 0.06);
+        // Rich living backlit emerald-celadon cytoplasm with natural cortical AO depth curve!
+        vec3 deepInterior = vec3(0.045, 0.125, 0.105);
+        vec3 luminousCore = crisp * uTint * vec3(0.46, 0.58, 0.47);
+        float innerBowl = smoothstep(0.04, 0.72, ndv);
+        vec3 baseAlbed = mix(deepInterior, luminousCore, 0.28 + 0.72 * innerBowl);
+
+        // Translucent hyaline aquamarine ectoplasm band hugging the inner bilayer wall
+        float ectoplasm = smoothstep(0.44, 0.10, ndv);
+        vec3 hyalineCol = vec3(0.08, 0.24, 0.21);
+        baseAlbed = mix(baseAlbed, hyalineCol, ectoplasm * 0.56);
+
+        // Oblique darkfield condenser transmission + cortical cavity ambient occlusion!
+        float corticalAo = mix(0.48, 1.04, smoothstep(0.06, 0.56, ndv));
+        vec3 lit = baseAlbed * (0.64 + dic * 0.24 + ndv * 0.16) * corticalAo;
+
+        // Baked 2.5D Paged Bounce Light (warm mitochondrial ATP bounce + vent rim bounce!)
+        vec3 bDiff;
+        vec3 bSpec;
+        evalEvolveBounce(vWorldPos, normalize(vWorldNormal), normalize(vViewDirW), baseAlbed, 0.48, 0.45, bDiff, bSpec);
+        lit += bDiff * 0.64 + bSpec * 0.35;
 
         float edgeMask = smoothstep(0.01, 0.14, ndv);
         float alpha = uOpacity * edgeMask * uCrystallize;
-        gl_FragColor = vec4(gran, clamp(alpha, 0.0, 0.92));
+        gl_FragColor = vec4(lit, clamp(alpha, 0.0, 0.93));
       }
     `,
   });
 }
 
-// 6. Recessed Concave Vacuole & Cortical Nodule DIC Shader (supports #ifdef USE_INSTANCING!)
+// 6. Recessed Concave Vacuole, Vesicle & Cortical Nodule Shader (Bounce-lit + #ifdef USE_INSTANCING!)
 function createDICOrganelleMaterial({
   baseColor = new THREE.Color(0x9ca492),
-  darkColor = new THREE.Color(0x3a4036),
-  beckeColor = new THREE.Color(0x1f261e),
+  darkColor = new THREE.Color(0x28362e),
+  beckeColor = new THREE.Color(0x101c17),
   alpha = 0.85,
   isVacuole = false,
 } = {}) {
@@ -1139,6 +950,7 @@ function createDICOrganelleMaterial({
     transparent: true,
     depthWrite: !isVacuole,
     uniforms: {
+      ...BOUNCE_UNIFORMS,
       uBase: { value: baseColor },
       uDark: { value: darkColor },
       uBecke: { value: beckeColor },
@@ -1149,6 +961,9 @@ function createDICOrganelleMaterial({
     vertexShader: `
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       varying vec3 vInstCol;
       void main() {
         vec4 lp = vec4(position, 1.0);
@@ -1161,13 +976,18 @@ function createDICOrganelleMaterial({
         #ifdef USE_INSTANCING_COLOR
           vInstCol = instanceColor;
         #endif
-        vec4 mvPos = modelViewMatrix * lp;
+        vec4 wp = modelMatrix * lp;
+        vec4 mvPos = viewMatrix * wp;
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * ln);
+        vViewDirW = normalize(cameraPosition - wp.xyz);
         vNormalV = normalize(normalMatrix * ln);
         vViewDirV = normalize(-mvPos.xyz);
         gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: `
+      ${EVOLVE_BOUNCE_GLSL}
       uniform vec3 uBase;
       uniform vec3 uDark;
       uniform vec3 uBecke;
@@ -1176,6 +996,9 @@ function createDICOrganelleMaterial({
       uniform vec2 uDicDir;
       varying vec3 vNormalV;
       varying vec3 vViewDirV;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDirW;
       varying vec3 vInstCol;
 
       void main() {
@@ -1183,31 +1006,35 @@ function createDICOrganelleMaterial({
         vec3 V = normalize(vViewDirV);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
         float dic = dot(normalize(N.xy + vec2(1e-4)), uDicDir);
+        float fresnel = pow(1.0 - ndv, 2.6);
+
+        vec3 bDiff;
+        vec3 bSpec;
+        evalEvolveBounce(vWorldPos, normalize(vWorldNormal), normalize(vViewDirW), uBase * vInstCol, 0.25, 0.95, bDiff, bSpec);
 
         if (uIsVacuole > 0.5) {
-          float rim = smoothstep(0.55, 0.10, ndv);
-          vec3 col = mix(vec3(0.76, 0.80, 0.72), vec3(0.95, 0.97, 0.90), smoothstep(0.3, -0.45, dic));
-          vec3 edgeCol = mix(vec3(0.96, 0.98, 0.92), uBecke, smoothstep(-0.35, 0.35, dic));
-          col = mix(col, edgeCol, rim * 0.82) * vInstCol;
-          float a = mix(0.20, 0.72, rim) * uAlpha;
-          gl_FragColor = vec4(col, clamp(a, 0.0, 0.76));
+          float rim = smoothstep(0.58, 0.10, ndv);
+          vec3 col = mix(vec3(0.22, 0.34, 0.30), vec3(0.76, 0.90, 0.84), smoothstep(0.25, -0.45, dic));
+          vec3 edgeCol = mix(vec3(0.82, 0.96, 0.88), uBecke, smoothstep(-0.35, 0.45, dic));
+          col = mix(col, edgeCol, rim * 0.78) * vInstCol + bDiff * 0.45 + bSpec * 0.85;
+          float a = mix(0.18, 0.72, rim) * uAlpha;
+          gl_FragColor = vec4(col, clamp(a, 0.0, 0.78));
           return;
         }
 
-        vec3 col = mix(uDark, uBase, 0.55 + dic * 0.35) * vInstCol;
-        float becke = smoothstep(0.46, 0.12, ndv);
-        col = mix(col, uBecke, becke * (0.82 - dic * 0.22));
-        float nwRim = smoothstep(0.28, 0.04, ndv) * max(dic, 0.0);
-        col = mix(col, vec3(0.95, 0.97, 0.91), nwRim * 0.68);
-        gl_FragColor = vec4(col, clamp(mix(uAlpha * 0.85, 0.96, becke), 0.0, 0.96));
+        vec3 col = mix(uDark, uBase, 0.50 + dic * 0.40) * vInstCol;
+        float becke = smoothstep(0.46, 0.14, ndv);
+        col = mix(col, uBecke, becke * (0.62 - dic * 0.22));
+        col += bDiff * 0.72 + bSpec * 1.05 + vec3(0.88, 0.96, 0.86) * fresnel * (0.40 + max(dic, 0.0) * 0.40);
+        gl_FragColor = vec4(col, clamp(mix(uAlpha * 0.88, 0.96, becke), 0.0, 0.96));
       }
     `,
   });
 }
 
-// 7. Stochastic Brownian Sub-Micron Colloids & Shallow-DOF Airy Bokeh
+// 7. Luminous Suspended Marine Snow, Bioluminescent Micro-Spores & Shallow-DOF Bokeh
 function createBrownianField() {
-  const count = 340;
+  const count = 420;
   const positions = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
   const phases = new Float32Array(count);
@@ -1216,11 +1043,11 @@ function createBrownianField() {
   for (let i = 0; i < count; i++) {
     positions[i * 3] = (hash1(i * 3.1 + 1) - 0.5) * 44;
     positions[i * 3 + 1] = (hash1(i * 5.3 + 2) - 0.5) * 30;
-    const inFocus = i < count * 0.55;
+    const inFocus = i < count * 0.52;
     positions[i * 3 + 2] = inFocus
-      ? (hash1(i * 7.7 + 3) - 0.5) * 0.85
-      : (hash1(i * 7.7 + 3) > 0.5 ? 1 : -1) * (0.75 + hash1(i * 13.3) * 2.1);
-    sizes[i] = inFocus ? 0.55 + hash1(i * 11.9) * 0.95 : 1.15 + hash1(i * 11.9) * 1.9;
+      ? (hash1(i * 7.7 + 3) - 0.5) * 1.1
+      : (hash1(i * 7.7 + 3) > 0.5 ? 1 : -1) * (0.9 + hash1(i * 13.3) * 2.2);
+    sizes[i] = inFocus ? 0.65 + hash1(i * 11.9) * 1.15 : 1.35 + hash1(i * 11.9) * 2.3;
     phases[i] = hash1(i * 17.3) * Math.PI * 2;
     tones[i] = hash1(i * 23.1);
   }
@@ -1233,6 +1060,7 @@ function createBrownianField() {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
       uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) },
@@ -1250,17 +1078,17 @@ function createBrownianField() {
       void main() {
         vec3 p = position;
         float focusDist = abs(p.z);
-        vBlur = clamp((focusDist - 0.35) / 2.2, 0.0, 1.0);
+        vBlur = clamp((focusDist - 0.45) / 2.2, 0.0, 1.0);
 
-        float jitterAmp = mix(0.026, 0.005, vBlur);
-        p.x += sin(uTime * 0.14 + aPhase) * 0.22 + sin(uTime * 10.5 + aPhase * 7.1) * jitterAmp + cos(uTime * 16.9 + aPhase * 3.3) * jitterAmp * 0.6;
-        p.y += cos(uTime * 0.12 + aPhase) * 0.18 + cos(uTime * 12.1 + aPhase * 5.7) * jitterAmp + sin(uTime * 18.3 + aPhase * 2.9) * jitterAmp * 0.6;
+        float jitterAmp = mix(0.024, 0.005, vBlur);
+        p.x += sin(uTime * 0.14 + aPhase) * 0.28 + sin(uTime * 10.5 + aPhase * 7.1) * jitterAmp;
+        p.y += cos(uTime * 0.12 + aPhase) * 0.22 + cos(uTime * 12.1 + aPhase * 5.7) * jitterAmp;
 
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vTone = aTone;
-        vShimmer = 0.78 + 0.22 * sin(uTime * 3.2 + aPhase);
-        float ptSize = aSize * mix(4.2, 18.0, vBlur) * (10.2 / max(2.8, -mv.z)) * uDpr;
-        gl_PointSize = clamp(ptSize, 2.0, 44.0);
+        vShimmer = 0.62 + 0.38 * sin(uTime * 2.6 + aPhase);
+        float ptSize = aSize * mix(4.0, 20.0, vBlur) * (10.2 / max(2.8, -mv.z)) * uDpr;
+        gl_PointSize = clamp(ptSize, 2.0, 48.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1273,79 +1101,98 @@ function createBrownianField() {
         float d = length(uv);
         if (d > 1.0) discard;
 
-        float dicAxis = dot(uv, normalize(vec2(-0.72, -0.69)));
-        float sharpAlpha = smoothstep(1.0, 0.22, d) * 0.50;
-        vec3 sharpDark = mix(vec3(0.18, 0.22, 0.17), vec3(0.42, 0.36, 0.18), step(0.72, vTone));
-        vec3 sharpCol = mix(sharpDark, vec3(0.95, 0.97, 0.91), smoothstep(-0.35, 0.45, dicAxis));
+        // Warm amber spore vs cool bioluminescent aquamarine marine snow
+        vec3 sporeCol = vTone > 0.72
+          ? vec3(1.15, 0.78, 0.32)
+          : mix(vec3(0.32, 0.82, 0.74), vec3(0.76, 0.94, 0.84), vTone);
 
-        float ring = smoothstep(1.0, 0.72, d) * (0.48 + 0.52 * smoothstep(0.32, 0.76, d));
-        float bokehAlpha = ring * 0.15;
-        vec3 bokehCol = mix(vec3(0.36, 0.41, 0.35), vec3(0.84, 0.87, 0.79), smoothstep(0.65, 0.0, d));
-
-        vec3 col = mix(sharpCol, bokehCol, vBlur);
-        float a = mix(sharpAlpha, bokehAlpha, vBlur) * vShimmer;
-        gl_FragColor = vec4(col, a);
+        float sharp = exp(-d * d * 4.2) * 0.36;
+        float ring = smoothstep(1.0, 0.68, d) * (0.45 + 0.55 * smoothstep(0.28, 0.74, d)) * 0.12;
+        float a = mix(sharp, ring, vBlur) * vShimmer;
+        gl_FragColor = vec4(sporeCol * a, a);
       }
     `,
   });
   return new THREE.Points(geo, mat);
 }
 
-// 8. Delicate Crystal-Glass Wet-Mount Micro-Flora (Navicula Diatoms & Wispy Mucilage Filaments)
+// 8. Iridescent Darkfield Crystal-Glass Wet-Mount Micro-Flora (Navicula Diatoms & Luminous Mucilage Filaments)
 function createWetMountMicroFlora() {
   const group = new THREE.Group();
   const diatomMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uDicDir: { value: DIC_SHEAR_DIR } },
+    uniforms: {
+      ...BOUNCE_UNIFORMS,
+      uDicDir: { value: DIC_SHEAR_DIR },
+    },
     vertexShader: `
       varying vec2 vUv;
       varying float vDepthBlur;
+      varying vec3 vWorldPos;
+      varying vec3 vViewDirW;
       void main() {
         vUv = uv;
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vDepthBlur = clamp(abs(wp.z) / 2.4, 0.0, 1.0);
+        vWorldPos = wp.xyz;
+        vViewDirW = normalize(cameraPosition - wp.xyz);
+        vDepthBlur = clamp(abs(wp.z) / 2.2, 0.0, 1.0);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: `
+      ${EVOLVE_BOUNCE_GLSL}
       uniform vec2 uDicDir;
       varying vec2 vUv;
       varying float vDepthBlur;
+      varying vec3 vWorldPos;
+      varying vec3 vViewDirW;
       void main() {
         vec2 p = (vUv - 0.5) * 2.0;
         float halfW = max(0.0, pow(max(0.0, 1.0 - p.x * p.x), 1.25) * 0.28);
         float distEdge = abs(p.y) - halfW;
-        float softness = mix(0.028, 0.085, vDepthBlur);
+        float softness = mix(0.048, 0.115, vDepthBlur);
         float inside = smoothstep(softness, -softness, distEdge);
         if (inside < 0.01) discard;
 
-        float outerWall = exp(-pow(distEdge / mix(0.022, 0.055, vDepthBlur), 2.0));
-        float innerWall = exp(-pow((distEdge + 0.055) / mix(0.024, 0.06, vDepthBlur), 2.0)) * 0.45;
-        float raphe = exp(-pow(p.y / 0.016, 2.0)) * smoothstep(0.86, 0.55, abs(p.x)) * 0.48;
+        // Soft translucent silica frustule shell (replaces stark wireframe sticker outline!)
+        float outerWall = exp(-pow(distEdge / mix(0.040, 0.078, vDepthBlur), 2.0));
+        float innerWall = exp(-pow((distEdge + 0.062) / mix(0.036, 0.072, vDepthBlur), 2.0)) * 0.42;
+        float raphe = exp(-pow(p.y / 0.022, 2.0)) * smoothstep(0.84, 0.48, abs(p.x)) * 0.42;
+        float striae = 0.85 + 0.15 * sin(p.x * 46.0);
 
         float dicSign = p.y * uDicDir.y;
-        vec3 glass = vec3(0.86, 0.89, 0.82);
-        vec3 wallCol = mix(vec3(0.18, 0.22, 0.17), vec3(0.96, 0.98, 0.92), smoothstep(-0.14, 0.14, dicSign));
-        vec3 col = mix(glass, wallCol, clamp(outerWall * 0.92 + innerWall, 0.0, 1.0));
-        col -= vec3(raphe * 0.28);
-        float lobeA = exp(-dot((p - vec2(-0.22, 0.0)) * vec2(3.2, 8.0), (p - vec2(-0.22, 0.0)) * vec2(3.2, 8.0)));
-        float lobeB = exp(-dot((p - vec2(0.22, 0.0)) * vec2(3.2, 8.0), (p - vec2(0.22, 0.0)) * vec2(3.2, 8.0)));
-        col = mix(col, vec3(0.64, 0.62, 0.38), (lobeA + lobeB) * 0.20);
-        float alpha = clamp(inside * mix(0.16, 0.08, vDepthBlur) + (outerWall * 0.68 + innerWall * 0.30 + raphe * 0.36) * mix(0.84, 0.38, vDepthBlur), 0.0, 0.74);
+        vec3 glass = vec3(0.04, 0.12, 0.13);
+        vec3 wallCol = mix(vec3(0.09, 0.30, 0.30), vec3(0.26, 0.52, 0.48), smoothstep(-0.16, 0.16, dicSign));
+        vec3 col = mix(glass, wallCol, clamp((outerWall * 0.68 + innerWall) * striae, 0.0, 1.0));
+        col += vec3(0.14, 0.36, 0.34) * raphe * 0.32;
+
+        // Subtle translucent golden-olive plastid lobes inside the diatom shell
+        float lobeA = exp(-dot((p - vec2(-0.22, 0.0)) * vec2(3.2, 7.6), (p - vec2(-0.22, 0.0)) * vec2(3.2, 7.6)));
+        float lobeB = exp(-dot((p - vec2(0.22, 0.0)) * vec2(3.2, 7.6), (p - vec2(0.22, 0.0)) * vec2(3.2, 7.6)));
+        col = mix(col, vec3(0.42, 0.38, 0.12), (lobeA + lobeB) * 0.52);
+
+        vec3 bDiff;
+        vec3 bSpec;
+        evalEvolveBounce(vWorldPos, vec3(0.0, 0.0, 1.0), normalize(vViewDirW), col, 0.28, 0.8, bDiff, bSpec);
+        col += bDiff * 0.45 + bSpec * 0.55;
+
+        float alpha = clamp(inside * mix(0.26, 0.14, vDepthBlur) + (outerWall * 0.42 + innerWall * 0.24 + raphe * 0.22) * mix(0.68, 0.34, vDepthBlur), 0.0, 0.58);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   });
 
   const diatomPlacements = [
-    [-3.8, -1.5, -0.32, 0.40, 0.58],
-    [4.6, -0.5, -0.28, 0.34, -1.28],
-    [-6.2, 2.5, -1.15, 0.46, -0.45],
-    [5.9, 2.6, -1.20, 0.42, 0.92],
-    [-2.9, 3.4, -1.35, 0.36, 2.05],
-    [3.6, -3.2, -1.25, 0.40, -0.32],
+    [-4.8, -2.1, -0.55, 0.52, 0.58],
+    [5.3, -1.2, -0.48, 0.46, -1.28],
+    [-6.6, 2.4, -1.35, 0.58, -0.45],
+    [6.4, 2.7, -1.40, 0.54, 0.92],
+    [-3.4, 4.3, -1.55, 0.48, 2.05],
+    [4.2, -3.9, -1.45, 0.52, -0.32],
+    [-8.8, -1.6, -1.70, 0.62, 0.24],
+    [8.6, 1.5, -1.65, 0.56, -0.78],
   ];
   const quadGeo = new THREE.PlaneGeometry(1.0, 1.0);
   for (const [x, y, z, s, rot] of diatomPlacements) {
@@ -1357,41 +1204,46 @@ function createWetMountMicroFlora() {
   }
 
   const strandMat = new THREE.MeshBasicMaterial({
-    color: 0x7b8576,
+    color: 0x3b766c,
     transparent: true,
-    opacity: 0.13,
+    opacity: 0.22,
     depthWrite: false,
   });
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + hash1(i * 4.7) * 0.5;
-    const rad = 3.2 + hash1(i * 9.3) * 5.8;
-    const cx = Math.cos(a) * rad * 1.25;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + hash1(i * 4.7) * 0.5;
+    const rad = 4.6 + hash1(i * 9.3) * 6.5;
+    const cx = Math.cos(a) * rad * 1.28;
     const cy = Math.sin(a) * rad * 0.85;
-    const cz = -0.8 - hash1(i * 11.1) * 1.4;
+    const cz = -1.2 - hash1(i * 11.1) * 1.6;
     const pts = [];
     const dir = hash1(i * 15.7) * Math.PI * 2;
     for (let s = 0; s < 8; s++) {
-      const u = (s / 7 - 0.5) * (0.9 + hash1(i * 6.1) * 1.0);
-      const bend = Math.sin(s * 0.85 + i) * 0.16;
+      const u = (s / 7 - 0.5) * (1.2 + hash1(i * 6.1) * 1.3);
+      const bend = Math.sin(s * 0.85 + i) * 0.22;
       pts.push(new THREE.Vector3(cx + Math.cos(dir) * u - Math.sin(dir) * bend, cy + Math.sin(dir) * u + Math.cos(dir) * bend, cz));
     }
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.004, 4, false), strandMat));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.006, 4, false), strandMat));
   }
   return group;
 }
 
-/* ---------- 1000× Photogrammetry 3D Organelle Builders ---------- */
+/* ---------- 1000x Photogrammetry 3D Organelle Builders (with Grounded Cytoplasmic Contact AO!) ---------- */
 function createNucleusGroup(nucleusTex) {
   const group = new THREE.Group();
   group.userData.bioKind = "nucleus";
+  group.add(createContactAoMesh(1.98, 1.98, 0.50, -0.06));
   const mat = createOrganellePhotoMaterial(nucleusTex, {
     opacity: 0.96,
     wobbleAmp: 0.014,
     pulseAmp: 0.012,
     radialUnfurl: true,
     innerHole: 0.0,
+    emissiveTint: 0xd8c38a,
+    emissiveGain: 0.14,
+    rimColor: 0xe8dcb2,
+    rimStrength: 0.32,
   });
-  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.78, 1.78, 14, 0.12), mat);
+  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.78, 1.78, 14, 0.14), mat);
   mesh.renderOrder = 4;
   mesh.userData.bioKind = "nucleus";
   group.add(mesh);
@@ -1399,15 +1251,14 @@ function createNucleusGroup(nucleusTex) {
   return group;
 }
 
-// Multi-tier lacy photogrammetry Rough ER (each Eukaryotic Cell upgrade unfurls richer perinuclear sheets!)
 function createRoughERGroup(erTex) {
   const group = new THREE.Group();
   group.userData.bioKind = "er";
   const tiers = [];
   const tierSpecs = [
-    { size: 2.86, rot: 0.0, z: -0.06, opacity: 0.86 },
-    { size: 3.38, rot: 0.72, z: -0.10, opacity: 0.72 },
-    { size: 3.84, rot: -0.58, z: -0.14, opacity: 0.62 },
+    { size: 2.86, rot: 0.0, z: -0.06, opacity: 0.88 },
+    { size: 3.38, rot: 0.72, z: -0.10, opacity: 0.74 },
+    { size: 3.84, rot: -0.58, z: -0.14, opacity: 0.64 },
   ];
   for (let i = 0; i < tierSpecs.length; i++) {
     const sp = tierSpecs[i];
@@ -1417,9 +1268,14 @@ function createRoughERGroup(erTex) {
       pulseAmp: 0.006,
       radialUnfurl: true,
       innerHole: 0.34,
+      tint: 0xd8eadf,
+      emissiveTint: 0x5ab294,
+      emissiveGain: 0.09,
+      rimColor: 0x8be0c8,
+      rimStrength: 0.24,
     });
     mat.uniforms.uUnfurl.value = 0.0;
-    const mesh = new THREE.Mesh(buildOrganicReliefGeo(sp.size, sp.size, 14, 0.05), mat);
+    const mesh = new THREE.Mesh(buildOrganicReliefGeo(sp.size, sp.size, 14, 0.06), mat);
     mesh.position.z = sp.z;
     mesh.rotation.z = sp.rot;
     mesh.renderOrder = 3;
@@ -1439,13 +1295,19 @@ function createRoughERGroup(erTex) {
 function createMitochondrionGroup(mitoTex) {
   const group = new THREE.Group();
   group.userData.bioKind = "mito";
+  group.add(createContactAoMesh(1.18, 0.96, 0.46, -0.05));
   const mat = createOrganellePhotoMaterial(mitoTex, {
-    opacity: 0.96,
+    opacity: 0.97,
     wobbleAmp: 0.011,
     pulseAmp: 0.018,
     radialUnfurl: false,
+    tint: 0xffecd2,
+    emissiveTint: 0xf29338,
+    emissiveGain: 0.34,
+    rimColor: 0xf8c672,
+    rimStrength: 0.38,
   });
-  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.08, 1.08, 10, 0.06), mat);
+  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.08, 1.08, 10, 0.08), mat);
   mesh.renderOrder = 5;
   mesh.userData.bioKind = "mito";
   group.add(mesh);
@@ -1456,14 +1318,20 @@ function createMitochondrionGroup(mitoTex) {
 function createGolgiGroup(golgiTex) {
   const group = new THREE.Group();
   group.userData.bioKind = "golgi";
+  group.add(createContactAoMesh(1.12, 1.12, 0.40, -0.05));
   const mat = createOrganellePhotoMaterial(golgiTex, {
-    opacity: 0.92,
+    opacity: 0.94,
     wobbleAmp: 0.012,
     pulseAmp: 0.010,
     radialUnfurl: true,
     innerHole: 0.0,
+    tint: 0xf2eedc,
+    emissiveTint: 0x9ec98a,
+    emissiveGain: 0.14,
+    rimColor: 0xd8f0c8,
+    rimStrength: 0.28,
   });
-  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.06, 1.06, 10, 0.05), mat);
+  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.06, 1.06, 10, 0.06), mat);
   mesh.renderOrder = 5;
   mesh.userData.bioKind = "golgi";
   group.add(mesh);
@@ -1479,8 +1347,8 @@ function createVesicleGroup(isClearVacuole = false, plastidTex = null) {
       new THREE.IcosahedronGeometry(0.23, 3),
       createDICOrganelleMaterial({
         isVacuole: true,
-        beckeColor: new THREE.Color(0x283026),
-        alpha: 0.78,
+        beckeColor: new THREE.Color(0x162822),
+        alpha: 0.80,
       })
     );
     vac.scale.set(1.06, 0.94, 0.65);
@@ -1488,13 +1356,18 @@ function createVesicleGroup(isClearVacuole = false, plastidTex = null) {
     vac.userData.bioKind = "vesicle";
     group.add(vac);
   } else {
+    group.add(createContactAoMesh(0.84, 0.84, 0.40, -0.045));
     const mat = createOrganellePhotoMaterial(plastidTex, {
-      opacity: 0.95,
+      opacity: 0.96,
       wobbleAmp: 0.008,
       pulseAmp: 0.010,
       radialUnfurl: false,
+      emissiveTint: 0x56c872,
+      emissiveGain: 0.22,
+      rimColor: 0x98e6a8,
+      rimStrength: 0.30,
     });
-    const mesh = new THREE.Mesh(buildOrganicReliefGeo(0.76, 0.76, 8, 0.05), mat);
+    const mesh = new THREE.Mesh(buildOrganicReliefGeo(0.76, 0.76, 8, 0.06), mat);
     mesh.renderOrder = 5;
     mesh.userData.bioKind = "vesicle";
     group.add(mesh);
@@ -1506,13 +1379,18 @@ function createVesicleGroup(isClearVacuole = false, plastidTex = null) {
 function createChloroplastGroup(plastidTex) {
   const group = new THREE.Group();
   group.userData.bioKind = "chloro";
+  group.add(createContactAoMesh(1.12, 1.00, 0.44, -0.05));
   const mat = createOrganellePhotoMaterial(plastidTex, {
-    opacity: 0.96,
+    opacity: 0.97,
     wobbleAmp: 0.010,
     pulseAmp: 0.012,
     radialUnfurl: false,
+    emissiveTint: 0x48d06c,
+    emissiveGain: 0.28,
+    rimColor: 0x96f0aa,
+    rimStrength: 0.36,
   });
-  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.02, 1.02, 10, 0.06), mat);
+  const mesh = new THREE.Mesh(buildOrganicReliefGeo(1.02, 1.02, 10, 0.07), mat);
   mesh.renderOrder = 5;
   mesh.userData.bioKind = "chloro";
   group.add(mesh);
@@ -1526,7 +1404,7 @@ function createDaughterCellGroup(cytoTex, nucleusTex, plastidTex, mitoTex) {
 
   const cyto = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.94, 4),
-    createDICCytoplasmMaterial(cytoTex, 0.86, 0xe8ece0)
+    createDICCytoplasmMaterial(cytoTex, 0.90, 0xcfdcc8)
   );
   cyto.scale.set(1.03, 0.95, 0.62);
   cyto.renderOrder = 1;
@@ -1535,7 +1413,7 @@ function createDaughterCellGroup(cytoTex, nucleusTex, plastidTex, mitoTex) {
 
   const nuc = new THREE.Mesh(
     buildOrganicReliefGeo(0.82, 0.82, 8, 0.05),
-    createOrganellePhotoMaterial(nucleusTex, { opacity: 0.94, wobbleAmp: 0.008 })
+    createOrganellePhotoMaterial(nucleusTex, { opacity: 0.94, wobbleAmp: 0.008, emissiveTint: 0xd8c38a, emissiveGain: 0.12 })
   );
   nuc.position.z = 0.05;
   nuc.renderOrder = 3;
@@ -1547,7 +1425,12 @@ function createDaughterCellGroup(cytoTex, nucleusTex, plastidTex, mitoTex) {
     const isMito = i === 0;
     const o = new THREE.Mesh(
       buildOrganicReliefGeo(0.38, 0.38, 6, 0.03),
-      createOrganellePhotoMaterial(isMito ? mitoTex : plastidTex, { opacity: 0.92, wobbleAmp: 0.006 })
+      createOrganellePhotoMaterial(isMito ? mitoTex : plastidTex, {
+        opacity: 0.94,
+        wobbleAmp: 0.006,
+        emissiveTint: isMito ? 0xf29338 : 0x56c872,
+        emissiveGain: isMito ? 0.28 : 0.18,
+      })
     );
     o.position.set(Math.cos(a) * 0.48, Math.sin(a) * 0.44, 0.08);
     o.rotation.z = a + 0.4;
@@ -1557,7 +1440,7 @@ function createDaughterCellGroup(cytoTex, nucleusTex, plastidTex, mitoTex) {
   }
 
   const memMat = createDICMembraneMaterial({
-    centerAlpha: 0.02,
+    centerAlpha: 0.03,
     edgeAlpha: 0.94,
     wobbleAmp: 0.72,
   });
@@ -1574,9 +1457,9 @@ function createDaughterCellGroup(cytoTex, nucleusTex, plastidTex, mitoTex) {
 function createCytoskeletonGroup() {
   const group = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({
-    color: 0x5c6858,
+    color: 0x76b8a0,
     transparent: true,
-    opacity: 0.13,
+    opacity: 0.18,
     depthWrite: false,
   });
   for (let i = 0; i < 16; i++) {
@@ -1587,7 +1470,7 @@ function createCytoskeletonGroup() {
     const p0 = new THREE.Vector3(Math.cos(a0) * 0.22, Math.sin(a0) * 0.20, z0);
     const p1 = new THREE.Vector3(Math.cos((a0 + a1) * 0.5) * 0.56, Math.sin((a0 + a1) * 0.5) * 0.52, (z0 + z1) * 0.5 + 0.03);
     const p2 = new THREE.Vector3(Math.cos(a1) * 0.91, Math.sin(a1) * 0.85, z1);
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p1, p2]), 14, 0.0045, 4, false), mat));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p1, p2]), 14, 0.005, 4, false), mat));
   }
   group.visible = false;
   return group;
@@ -1915,8 +1798,17 @@ class OozeMicroscope3D {
 
     this.bloomPipeline = new OpticalMicroscopePipeline(this.renderer);
 
+    // Baked 2.5D Paged Bounce-Light Volume controller (Coastline & The Lost Storm architecture!)
+    this.bounceUniforms = BOUNCE_UNIFORMS;
+    this.bounceArrival = createBounceArrival({ seconds: 0.65 });
+    this._bounceGpu = null;
+    this._bounceBakeToken = 0;
+    this._lastBounceSig = "";
+    this.bounceLightStats = null;
+    setBounceWetness(BOUNCE_UNIFORMS, 0.88);
+
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xcad1c2);
+    this.scene.background = new THREE.Color(0x040b0e);
 
     this.texLoader = new THREE.TextureLoader();
     const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
@@ -1931,12 +1823,9 @@ class OozeMicroscope3D {
       return tx;
     };
 
-    // Load ALL calibrated 1000× DIC photogrammetry textures!
-    this.slideTex = loadTex("evolve/assets/bio/microscope_field_dic.webp", true);
+    // Load photogrammetry cellular organelle textures
     this.cytoTex = loadTex("evolve/assets/bio/cytoplasm_optical_tex.webp", true);
     this.coacPhotoTex = loadTex("evolve/assets/bio/coacervate_sample_dic.webp", false);
-    this.rnaTex = loadTex("evolve/assets/bio/rna_dic.webp", false);
-    this.dnaTex = loadTex("evolve/assets/bio/dna_dic.webp", false);
     this.mitoTex = loadTex("evolve/assets/bio/mito_dic.webp", false);
     this.nucleusTex = loadTex("evolve/assets/bio/nucleus_dic.webp", false);
     this.erTex = loadTex("evolve/assets/bio/er_dic.webp", false);
@@ -1946,59 +1835,175 @@ class OozeMicroscope3D {
     this.camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 65);
     this.camera.position.set(0, 0, 12.6);
 
-    this.scene.add(new THREE.AmbientLight(0xeef2e6, 1.35));
-
-    // 1. INFINITE SEAMLESS FLAT-FIELDED WET-MOUNT GLASS SLIDE
-    const slideMat = new THREE.ShaderMaterial({
-      depthWrite: false,
-      uniforms: {
-        tSlide: { value: this.slideTex },
-        uTime: { value: 0 },
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D tSlide;
-        uniform float uTime;
-        varying vec2 vUv;
-        void main() {
-          vec2 uvA = vUv * vec2(4.2, 2.8);
-          vec2 uvB = vUv * vec2(2.3, 1.6) + vec2(0.37, 0.61);
-          vec3 tA = texture2D(tSlide, uvA).rgb;
-          vec3 tB = texture2D(tSlide, uvB).rgb;
-          vec3 col = mix(tA, tB, 0.34);
-          float drift = sin(vUv.x * 26.0 + uTime * 0.22) * cos(vUv.y * 19.0 - uTime * 0.18) * 0.011;
-          col += vec3(drift);
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-    this.slideMat = slideMat;
-    const slideMesh = new THREE.Mesh(new THREE.PlaneGeometry(92, 62), slideMat);
-    slideMesh.position.set(0, 0, -3.6);
-    this.scene.add(slideMesh);
-
-    this.wetMountFlora = createWetMountMicroFlora();
-    this.scene.add(this.wetMountFlora);
-
-    this.bokehField = createBrownianField();
-    this.scene.add(this.bokehField);
+    this.scene.add(new THREE.AmbientLight(0x88b4a8, 0.9));
 
     // Anchored at (0,0,0) in world space — camera moves for true full-world mechanical-stage pan!
     this.worldGroup = new THREE.Group();
     this.scene.add(this.worldGroup);
 
-    // Delicate optical phase-interference wave shader
+    // 1. RICH ANIMATED BENTHIC MINERAL SEABED + PROCEDURAL SPARKLING CAUSTICS + BOUNCE LIGHT + CELL CONTACT AO!
+    const FLOOR_Z = -3.4;
+    this.FLOOR_Z = FLOOR_Z;
+    BOUNCE_UNIFORMS.uBounceFloorZ.value = FLOOR_Z;
+
+    const slideMat = new THREE.ShaderMaterial({
+      depthWrite: true,
+      uniforms: {
+        ...BOUNCE_UNIFORMS,
+        uTime: { value: 0 },
+        uCellRadius: { value: 2.0 },
+        uCellPresence: { value: 1.0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vViewDirW;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vViewDirW = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        ${EVOLVE_BOUNCE_GLSL}
+        uniform float uTime;
+        uniform float uCellRadius;
+        uniform float uCellPresence;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vViewDirW;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          // Quintic C2 interpolation eliminates axis-aligned grid normal lines at all zoom levels!
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        float fbm(vec2 p) {
+          // Domain-rotated multi-octave FBM (Inigo Quilez rotation per octave: zero orthogonal banding!)
+          const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          p = mat2(0.798, -0.602, 0.602, 0.798) * p;
+          float v = 0.0;
+          v += 0.50 * vnoise(p); p = rot * p * 2.07 + vec2(5.2, -3.7);
+          v += 0.27 * vnoise(p); p = rot * p * 2.11 + vec2(-2.9, 6.4);
+          v += 0.14 * vnoise(p); p = rot * p * 2.09 + vec2(8.1, 1.3);
+          v += 0.09 * vnoise(p);
+          return v;
+        }
+
+        // Authentic sparkling lacy refractive underwater caustics (zero texture tiling!)
+        float causticField(vec2 p, float t) {
+          vec2 q = p * 0.44;
+          vec2 w = vec2(
+            sin(q.y * 1.9 + t * 0.48) + cos(q.x * 1.4 - t * 0.36),
+            cos(q.x * 1.8 - t * 0.42) + sin(q.y * 1.5 + t * 0.33)
+          ) * 0.38;
+          float n1 = abs(fbm(q + w + vec2(t * 0.07, -t * 0.05)) * 2.0 - 1.0);
+          float n2 = abs(fbm(q * 1.38 - w * 0.85 + vec2(-t * 0.06, t * 0.065) + vec2(4.7, -3.2)) * 2.0 - 1.0);
+          float web = pow(clamp(1.0 - min(n1, n2), 0.0, 1.0), 4.2);
+          float sparkle = pow(clamp(1.0 - (n1 + n2) * 0.5, 0.0, 1.0), 6.0);
+          return web * 0.75 + sparkle * 0.65;
+        }
+
+        void main() {
+          vec2 wp = vWorldPos.xy;
+          // Domain-warped seamless organic sedimentary seabed floor
+          vec2 warp = vec2(fbm(wp * 0.17 + vec2(1.7, 9.2)), fbm(wp * 0.17 + vec2(8.3, 2.8))) - 0.5;
+          vec2 swp = wp + warp * 1.15;
+
+          float hC = fbm(swp * 0.42);
+          float hX = fbm((swp + vec2(0.08, 0.0)) * 0.42);
+          float hY = fbm((swp + vec2(0.0, 0.08)) * 0.42);
+          float ridge = fbm(wp * 0.18 + vec2(3.1, -1.7));
+          float micro = vnoise(mat2(0.82, -0.57, 0.57, 0.82) * wp * 3.4) * 0.6
+                      + vnoise(mat2(0.62, 0.78, -0.78, 0.62) * wp * 8.6 + 4.7) * 0.4;
+
+          // Smooth analytical bump normal from organic sedimentary ripples
+          vec3 N = normalize(vec3((hC - hX) * 1.65, (hC - hY) * 1.65, 1.0));
+          vec3 V = normalize(vViewDirW);
+
+          // Rich dark primordial marine-slate & mineral-silica substrate palette
+          vec3 deepTrench  = vec3(0.008, 0.022, 0.030);
+          vec3 mineralSilt = vec3(0.028, 0.064, 0.068);
+          vec3 bioSediment = vec3(0.044, 0.094, 0.084);
+          vec3 albedo = mix(deepTrench, mineralSilt, smoothstep(0.20, 0.80, hC * 0.62 + ridge * 0.38));
+          albedo = mix(albedo, bioSediment, smoothstep(0.46, 0.86, micro * hC) * 0.48);
+
+          // Chromatic dispersive underwater caustic web
+          float cR = causticField(wp + vec2(0.09, 0.03), uTime);
+          float cG = causticField(wp, uTime);
+          float cB = causticField(wp - vec2(0.09, 0.04), uTime);
+          vec3 caustics = vec3(cR * 0.42, cG * 0.82, cB * 0.78);
+
+          // Central oblique darkfield condenser illumination pool (soft organic chamber light, no artificial rings!)
+          float coneDist = length(wp * vec2(0.76, 1.0));
+          float condenserPool = exp(-pow(coneDist / 8.0, 2.0));
+          vec3 Lkey = normalize(vec3(-0.48, 0.52, 0.70));
+          float ndl = max(dot(N, Lkey), 0.0);
+          vec3 H = normalize(Lkey + V);
+          float wetSpec = pow(max(dot(N, H), 0.0), 42.0) * (0.20 + 0.42 * condenserPool) * (0.45 + 0.55 * micro);
+
+          // Grounded analytical Ambient Occlusion + Transmitted Lens Caustic directly beneath the living cell!
+          vec2 shadowDelta = (wp - vec2(0.45, -0.42)) / max(0.8, uCellRadius * 1.15);
+          float shD = length(shadowDelta * vec2(0.96, 1.04));
+          float cellContactAo = 1.0 - smoothstep(1.32, 0.18, shD) * 0.72 * uCellPresence;
+          float lensRing = exp(-pow((shD - 0.54) / 0.28, 2.0)) * uCellPresence;
+          vec3 transmittedCaustic = vec3(0.14, 0.40, 0.30) * lensRing * 0.42;
+
+          // Baked 2.5D Paged Bounce-Light Volume (fiery vents + bioluminescent reef ridges + cell bounce!)
+          vec3 bDiff;
+          vec3 bSpec;
+          evalEvolveBounce(vWorldPos, N, V, albedo, 0.32, 1.25, bDiff, bSpec);
+
+          vec3 col = albedo * (vec3(0.26, 0.38, 0.42) + vec3(0.76, 0.86, 0.82) * ndl * (0.32 + 0.78 * condenserPool)) * cellContactAo
+                   + caustics * (0.07 + 0.24 * condenserPool) * cellContactAo
+                   + transmittedCaustic
+                   + bDiff * (0.58 + 0.42 * cellContactAo)
+                   + vec3(0.36, 0.74, 0.70) * wetSpec * cellContactAo
+                   + bSpec * 1.20;
+
+          // Smooth outer radial abyssal depth falloff into peripheral atmospheric fog
+          float outerFalloff = smoothstep(7.0, 20.0, coneDist);
+          col = mix(col, vec3(0.006, 0.018, 0.026), outerFalloff * 0.86);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    this.slideMat = slideMat;
+    const slideMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 66), slideMat);
+    slideMesh.position.set(0, 0, FLOOR_Z);
+    this.worldGroup.add(slideMesh);
+
+    // 2. 3D BENTHIC HYDROTHERMAL VENT CHIMNEYS, MINERAL REEF OUTCROPS, CRYSTALS & VOLUMETRIC LIGHT SHAFTS!
+    this.benthicEnv = createBenthicEnvironment(BOUNCE_UNIFORMS, VENT_POSITIONS, FLOOR_Z);
+    this.worldGroup.add(this.benthicEnv.group);
+
+    this.wetMountFlora = createWetMountMicroFlora();
+    this.worldGroup.add(this.wetMountFlora);
+
+    this.bokehField = createBrownianField();
+    this.scene.add(this.bokehField);
+
+    // Delicate luminous optical phase-interference wave shader
     this.waveQuadGeo = new THREE.PlaneGeometry(2.0, 2.0);
-    this.createOpticalRippleMat = (darkHex = 0x3b453a) =>
+    this.createOpticalRippleMat = (darkHex = 0x52c8a2) =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
         uniforms: {
           uColor: { value: new THREE.Color(darkHex) },
           uProgress: { value: 0 },
@@ -2015,23 +2020,23 @@ class OozeMicroscope3D {
             float d = length(p);
             if (d > 1.0 || uOpacity <= 0.001) discard;
             float r = mix(0.14, 0.92, uProgress);
-            float crest = exp(-pow((d - (r - 0.03)) / 0.032, 2.0));
-            float trough = exp(-pow((d - (r + 0.03)) / 0.036, 2.0));
-            float edgeFade = smoothstep(1.0, 0.80, d);
-            vec3 col = mix(uColor, vec3(0.95, 0.97, 0.90), crest / max(crest + trough, 0.001));
-            float a = (crest * 0.42 + trough * 0.36) * edgeFade * uOpacity;
-            gl_FragColor = vec4(col, a);
+            float crest = exp(-pow((d - (r - 0.025)) / 0.036, 2.0));
+            float trough = exp(-pow((d - (r + 0.035)) / 0.042, 2.0));
+            float edgeFade = smoothstep(1.0, 0.78, d);
+            vec3 col = mix(uColor, vec3(1.15, 1.24, 0.96), crest / max(crest + trough, 0.001));
+            float a = (crest * 0.58 + trough * 0.28) * edgeFade * uOpacity;
+            gl_FragColor = vec4(col * a, a);
           }
         `,
       });
 
     this.ventRings = [];
     for (let i = 0; i < VENT_POSITIONS.length; i++) {
-      const mat = this.createOpticalRippleMat(0x5a6452);
+      const mat = this.createOpticalRippleMat(0xe8a040);
       const ring = new THREE.Mesh(this.waveQuadGeo, mat);
       ring.position.copy(VENT_POSITIONS[i]);
-      ring.position.z = -1.2;
-      ring.scale.setScalar(1.3);
+      ring.position.z = FLOOR_Z + 1.15;
+      ring.scale.setScalar(1.6);
       ring.userData.pulse = 0;
       this.worldGroup.add(ring);
       this.ventRings.push(ring);
@@ -2046,9 +2051,9 @@ class OozeMicroscope3D {
       new THREE.IcosahedronGeometry(0.092, 2),
       createDICOrganelleMaterial({
         isVacuole: false,
-        baseColor: new THREE.Color(0xdfd39c),
-        darkColor: new THREE.Color(0x4b4724),
-        beckeColor: new THREE.Color(0x141b13),
+        baseColor: new THREE.Color(0xf2d988),
+        darkColor: new THREE.Color(0x6e5420),
+        beckeColor: new THREE.Color(0x1e281a),
         alpha: 0.96,
       }),
       this.MAX_FUSION_VESICLES
@@ -2061,34 +2066,38 @@ class OozeMicroscope3D {
     this.cellGroup = new THREE.Group();
     this.worldGroup.add(this.cellGroup);
 
-    // Soft SE Nomarski cast shadow beneath living cell on glass slide
+    // Deep Ambient Occlusion Shadow + Refracted Luminous Cell Aura hovering cleanly beneath the cell
     this.cellSlideShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 2.3),
+      new THREE.PlaneGeometry(2.7, 2.5),
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uOpacity: { value: 0.22 } },
+        uniforms: { uOpacity: { value: 0.52 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
         fragmentShader: `
           uniform float uOpacity;
           varying vec2 vUv;
           void main() {
             float d = length((vUv - 0.5) * 2.0);
-            float a = smoothstep(1.0, 0.18, d) * uOpacity;
-            gl_FragColor = vec4(0.16, 0.20, 0.16, a);
+            if (d > 1.0) discard;
+            float shadow = smoothstep(1.0, 0.18, d) * uOpacity;
+            float outerAura = exp(-pow((d - 0.78) / 0.16, 2.0)) * 0.20;
+            vec3 col = mix(vec3(0.008, 0.020, 0.022), vec3(0.18, 0.52, 0.44), outerAura / max(shadow + outerAura, 0.001));
+            gl_FragColor = vec4(col, clamp(shadow + outerAura, 0.0, 0.65));
           }
         `,
       })
     );
-    this.cellSlideShadow.position.set(0.22, -0.22, -1.6);
+    this.cellSlideShadow.position.set(0.28, -0.28, -1.55);
     this.cellSlideShadow.visible = false;
     this.worldGroup.add(this.cellSlideShadow);
 
-    // 4. STAGE-1 FOCAL SUBJECT (0 RNA -> smooth crystallization into Membrane x1): Real 600× DIC Coacervate!
+    // 4. STAGE-1 FOCAL SUBJECT (0 RNA -> smooth crystallization into Membrane x1): Darkfield-Lit Coacervate!
     this.coacPhotoMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: {
+        ...BOUNCE_UNIFORMS,
         tCoac: { value: this.coacPhotoTex },
         uTime: { value: 0 },
         uPulse: { value: 0 },
@@ -2108,6 +2117,8 @@ class OozeMicroscope3D {
         uniform vec3 uCupPos;
         uniform float uCupDepth;
         varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vViewDirW;
         void main() {
           vUv = uv;
           vec3 p = position;
@@ -2118,7 +2129,6 @@ class OozeMicroscope3D {
           float w2 = sin(r * 7.5 - uRippleTime * 7.5) * exp(-r * 1.8) * uRippleAmp * 0.052;
           float breathe = (sin(uTime * 1.0) * 0.012 + uPulse * 0.035) * mask;
           p.xy *= (1.0 + breathe);
-          // Endocytic dimple along the coacervate boundary when engulfing lipid droplets!
           if (uCupDepth > 0.001 && r > 0.08) {
             vec2 cupDir = normalize(uCupPos.xy + vec2(1e-4));
             vec2 dir = c / r;
@@ -2128,28 +2138,52 @@ class OozeMicroscope3D {
           }
           p.x += w1 * mask;
           p.y += (cos(p.x * 1.5 - uTime * 0.7) * 0.030 + w2) * mask;
-          p.z += (w1 * 0.4 + w2) * mask;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          p.z += (w1 * 0.4 + w2) * mask + smoothstep(0.62, 0.0, r) * 0.14;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          vViewDirW = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: `
+        ${EVOLVE_BOUNCE_GLSL}
         uniform sampler2D tCoac;
         uniform float uFade;
         uniform float uWarnFlash;
         varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vViewDirW;
         void main() {
           vec3 tex = texture2D(tCoac, vUv).rgb;
           vec2 c = (vUv - 0.5) * 2.0;
-          float r = length(c);
-          float radialAlpha = smoothstep(0.97, 0.76, r);
-          vec3 bgRef = vec3(0.617, 0.644, 0.565);
-          float diff = length(tex - bgRef);
-          float detailAlpha = smoothstep(0.008, 0.045, diff);
-          float innerCore = smoothstep(0.68, 0.42, r);
-          float alpha = radialAlpha * max(innerCore, detailAlpha) * uFade;
-          if (alpha < 0.005) discard;
-          vec3 col = mix(tex, vec3(0.84, 0.58, 0.24), uWarnFlash * innerCore * 0.25);
-          gl_FragColor = vec4(col, alpha);
+          // Exact orientation matching the coacervate plate's major/minor axes (-0.72 rad = 41 deg NE-SW tilt!)
+          float ca = cos(-0.72), sa = sin(-0.72);
+          vec2 cr = vec2(c.x * ca - c.y * sa, c.x * sa + c.y * ca);
+          float ellR = length(cr * vec2(2.04, 2.38));
+          // Exact oval silhouette mask (eliminates any beige plate background bleed!)
+          float alpha = smoothstep(1.02, 0.92, ellR) * uFade;
+          if (alpha < 0.008) discard;
+
+          vec2 nXY = cr * 1.75;
+          float nZ = sqrt(max(0.08, 1.0 - dot(nXY, nXY)));
+          vec3 N = normalize(vec3(nXY, nZ));
+          vec3 V = normalize(vViewDirW);
+          float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
+
+          // Rich darkfield backlit translucent gel tone (calibrated for AgX — crisp granules, zero white blowout!)
+          vec3 body = clamp((tex - 0.34) * 1.48 + 0.28, 0.02, 1.0) * vec3(0.46, 0.58, 0.48);
+          float edgeBowl = smoothstep(1.00, 0.56, ellR);
+          body *= mix(0.42, 1.04, edgeBowl);
+          float rimLine = exp(-pow((ellR - 0.94) / 0.055, 2.0));
+
+          vec3 bDiff;
+          vec3 bSpec;
+          evalEvolveBounce(vWorldPos, N, V, body, 0.24, 0.95, bDiff, bSpec);
+
+          vec3 col = body * 0.86 + bDiff * 0.55 + bSpec * 0.90
+                   + vec3(0.34, 0.78, 0.66) * (rimLine * 0.52 + rim * 0.24);
+          col = mix(col, vec3(1.05, 0.64, 0.20), uWarnFlash * edgeBowl * 0.35);
+          gl_FragColor = vec4(col, alpha * 0.94);
         }
       `,
     });
@@ -2161,10 +2195,10 @@ class OozeMicroscope3D {
     this.micelleMesh = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(0.015, 1),
       createDICOrganelleMaterial({
-        baseColor: new THREE.Color(0x9ca490),
-        darkColor: new THREE.Color(0x3a4236),
-        beckeColor: new THREE.Color(0x232a21),
-        alpha: 0.56,
+        baseColor: new THREE.Color(0xc2dfc8),
+        darkColor: new THREE.Color(0x3a584a),
+        beckeColor: new THREE.Color(0x162820),
+        alpha: 0.72,
       }),
       this.coacGranuleCount
     );
@@ -2174,15 +2208,15 @@ class OozeMicroscope3D {
     this.coacervateGroup.add(coacPlane, this.micelleMesh);
     this.cellGroup.add(this.coacervateGroup);
 
-    // 5. LIVING PROTOCELL / EUKARYOTIC CELL MEMBRANE & REAL GRANULAR CYTOPLASM
+    // 5. LIVING PROTOCELL / EUKARYOTIC CELL MEMBRANE & GRANULAR CYTOPLASM
     const memGeo = new THREE.IcosahedronGeometry(1.0, 6);
-    this.memInnerMat = createDICCytoplasmMaterial(this.cytoTex, 0.90, 0xe8ece0);
+    this.memInnerMat = createDICCytoplasmMaterial(this.cytoTex, 0.92, 0xcfdcc8);
     this.memOuterMat = createDICMembraneMaterial({
-      tint: new THREE.Color(0xc8d1be),
-      beckeColor: new THREE.Color(0x161c17),
-      highlightColor: new THREE.Color(0xf8fbf2),
-      centerAlpha: 0.02,
-      edgeAlpha: 0.96,
+      tint: new THREE.Color(0x6fb89e),
+      beckeColor: new THREE.Color(0x0c1e1b),
+      highlightColor: new THREE.Color(0xd8f6e8),
+      centerAlpha: 0.03,
+      edgeAlpha: 0.95,
       wobbleAmp: 0.90,
     });
 
@@ -2198,7 +2232,7 @@ class OozeMicroscope3D {
     this.cytoskeletonGroup = createCytoskeletonGroup();
 
     this.cytoVacuoles = new THREE.Group();
-    const vacMat = createDICOrganelleMaterial({ isVacuole: true, beckeColor: new THREE.Color(0x283127), alpha: 0.82 });
+    const vacMat = createDICOrganelleMaterial({ isVacuole: true, beckeColor: new THREE.Color(0x162822), alpha: 0.82 });
     const vacSpecs = [
       [-0.44, 0.40, 0.13], [0.49, 0.31, 0.10], [-0.54, -0.28, 0.11],
       [0.39, -0.46, 0.12], [-0.16, -0.58, 0.09],
@@ -2219,7 +2253,7 @@ class OozeMicroscope3D {
     this.MAX_NODULES = 96;
     this.noduleMesh = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(0.015, 1),
-      createDICOrganelleMaterial({ isVacuole: true, beckeColor: new THREE.Color(0x323a31), alpha: 0.68 }),
+      createDICOrganelleMaterial({ isVacuole: true, beckeColor: new THREE.Color(0x283e36), alpha: 0.70 }),
       this.MAX_NODULES
     );
     this.noduleMesh.count = 0;
@@ -2243,7 +2277,7 @@ class OozeMicroscope3D {
 
     this.ciliaMesh = new THREE.InstancedMesh(
       buildCurvedCiliumGeometry(),
-      new THREE.MeshBasicMaterial({ color: 0x3b4439, transparent: true, opacity: 0.58 }),
+      new THREE.MeshBasicMaterial({ color: 0x8ccab4, transparent: true, opacity: 0.62 }),
       108
     );
     this.ciliaMesh.visible = false;
@@ -2251,10 +2285,10 @@ class OozeMicroscope3D {
 
     this.chitinGroup = new THREE.Group();
     const chMat = createDICOrganelleMaterial({
-      baseColor: new THREE.Color(0xb69554),
-      darkColor: new THREE.Color(0x634d22),
-      beckeColor: new THREE.Color(0x2e2614),
-      alpha: 0.85,
+      baseColor: new THREE.Color(0xd2a95c),
+      darkColor: new THREE.Color(0x634a1e),
+      beckeColor: new THREE.Color(0x241c0c),
+      alpha: 0.88,
     });
     for (let r = 0; r < 3; r++) {
       const pts = [];
@@ -2271,12 +2305,35 @@ class OozeMicroscope3D {
     this.hourglassGeo = buildHourglassBridgeGeometry();
     this.bridgeMat = createDICMembraneMaterial({
       centerAlpha: 0.14,
-      edgeAlpha: 0.78,
+      edgeAlpha: 0.82,
       wobbleAmp: 0.08,
     });
 
-    // 6. 1-TO-1 INSTANCED 1000× PHOTOGRAMMETRY RNA FILAMENTS & SUPERCOILED B-DNA CHROMATIN!
-    const rnaGeo = buildOrganicReliefGeo(0.86, 0.86, 6, 0.025);
+    // 6. TRUE SCULPTED 3D RNA RIBONUCLEOTIDE HELICES & 3D ANTIPARALLEL B-DNA DOUBLE HELICES (NO MORE FLAT STRINGS!)
+    const molShadowGeo = new THREE.PlaneGeometry(0.92, 0.34);
+    const molShadowMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float d = length(p);
+          if (d > 1.0) discard;
+          float a = smoothstep(1.0, 0.15, d);
+          gl_FragColor = vec4(0.010, 0.026, 0.022, a * a * 0.34);
+        }
+      `,
+    });
+
+    const rnaGeo = buildSculptedRnaGeometry();
     const rnaPhases = new Float32Array(this.MAX_RNA);
     this.rnaGrowthArr = new Float32Array(this.MAX_RNA);
     for (let i = 0; i < this.MAX_RNA; i++) {
@@ -2286,7 +2343,12 @@ class OozeMicroscope3D {
     rnaGeo.setAttribute("aPhase", new THREE.InstancedBufferAttribute(rnaPhases, 1));
     this.rnaGrowthAttr = new THREE.InstancedBufferAttribute(this.rnaGrowthArr, 1);
     rnaGeo.setAttribute("aGrowth", this.rnaGrowthAttr);
-    this.rnaPhotoMat = createInstancedPhotoBiopolymerMaterial(this.rnaTex, { opacity: 0.97, flexAmp: 0.022, tint: 0xf4f9ee });
+    this.rnaPhotoMat = createSculptedBiopolymerMaterial(BOUNCE_UNIFORMS, {
+      kind: "rna",
+      instanced: true,
+      flexAmp: 0.020,
+      opacity: 0.98,
+    });
     this.rnaMesh = new THREE.InstancedMesh(rnaGeo, this.rnaPhotoMat, this.MAX_RNA);
     this.rnaMesh.frustumCulled = false;
     this.rnaMesh.count = 0;
@@ -2294,7 +2356,13 @@ class OozeMicroscope3D {
     this.rnaMesh.userData.bioKind = "rna";
     this.cellGroup.add(this.rnaMesh);
 
-    const dnaGeo = buildOrganicReliefGeo(0.66, 0.66, 6, 0.03);
+    this.rnaShadowMesh = new THREE.InstancedMesh(molShadowGeo, molShadowMat, this.MAX_RNA);
+    this.rnaShadowMesh.frustumCulled = false;
+    this.rnaShadowMesh.count = 0;
+    this.rnaShadowMesh.renderOrder = 3;
+    this.cellGroup.add(this.rnaShadowMesh);
+
+    const dnaGeo = buildSculptedDnaGeometry();
     const dnaPhases = new Float32Array(this.MAX_DNA);
     this.dnaGrowthArr = new Float32Array(this.MAX_DNA);
     for (let i = 0; i < this.MAX_DNA; i++) {
@@ -2304,7 +2372,12 @@ class OozeMicroscope3D {
     dnaGeo.setAttribute("aPhase", new THREE.InstancedBufferAttribute(dnaPhases, 1));
     this.dnaGrowthAttr = new THREE.InstancedBufferAttribute(this.dnaGrowthArr, 1);
     dnaGeo.setAttribute("aGrowth", this.dnaGrowthAttr);
-    this.dnaPhotoMat = createInstancedPhotoBiopolymerMaterial(this.dnaTex, { opacity: 0.98, flexAmp: 0.014, tint: 0xfef8e6 });
+    this.dnaPhotoMat = createSculptedBiopolymerMaterial(BOUNCE_UNIFORMS, {
+      kind: "dna",
+      instanced: true,
+      flexAmp: 0.012,
+      opacity: 0.99,
+    });
     this.dnaMesh = new THREE.InstancedMesh(dnaGeo, this.dnaPhotoMat, this.MAX_DNA);
     this.dnaMesh.frustumCulled = false;
     this.dnaMesh.count = 0;
@@ -2312,17 +2385,26 @@ class OozeMicroscope3D {
     this.dnaMesh.userData.bioKind = "dna";
     this.cellGroup.add(this.dnaMesh);
 
-    // 7. REAL 2-RNA -> 1-DNA PHOTOGRAMMETRY BASE-PAIR HYBRIDIZATION POOL (actual RNA strands zipping into B-DNA!)
+    this.dnaShadowMesh = new THREE.InstancedMesh(molShadowGeo, molShadowMat, this.MAX_DNA);
+    this.dnaShadowMesh.frustumCulled = false;
+    this.dnaShadowMesh.count = 0;
+    this.dnaShadowMesh.renderOrder = 3;
+    this.cellGroup.add(this.dnaShadowMesh);
+
+    // 7. REAL 3D 2-RNA -> 1-DNA BASE-PAIR HYBRIDIZATION POOL (sculpted 3D RNA strands zipping into 3D B-DNA!)
     this.hybridGroup = new THREE.Group();
     this.cellGroup.add(this.hybridGroup);
-    const hybridRnaGeo = buildOrganicReliefGeo(1.06, 1.06, 6, 0.025);
-    const hybridDnaGeo = buildOrganicReliefGeo(0.84, 0.84, 6, 0.03);
-    const hybridRingGeo = new THREE.PlaneGeometry(1.15, 1.15);
+    const hybridRnaGeo = buildSculptedRnaGeometry();
+    const hybridDnaGeo = buildSculptedDnaGeometry();
+    const hybridRingGeo = new THREE.PlaneGeometry(1.25, 1.25);
     for (let i = 0; i < 4; i++) {
-      const mA = createOrganellePhotoMaterial(this.rnaTex, { opacity: 0.99, wobbleAmp: 0.018, tint: 0xb6d89e });
-      const mB = createOrganellePhotoMaterial(this.rnaTex, { opacity: 0.99, wobbleAmp: 0.018, tint: 0xb6d89e });
-      const mD = createOrganellePhotoMaterial(this.dnaTex, { opacity: 0.99, wobbleAmp: 0.010, radialUnfurl: true, tint: 0xe6c87a });
-      const mR = this.createOpticalRippleMat(0x526b42);
+      const mA = createSculptedBiopolymerMaterial(BOUNCE_UNIFORMS, { kind: "rna", instanced: false, flexAmp: 0.022, opacity: 0.99 });
+      const mB = createSculptedBiopolymerMaterial(BOUNCE_UNIFORMS, { kind: "rna", instanced: false, flexAmp: 0.022, opacity: 0.99 });
+      const mD = createSculptedBiopolymerMaterial(BOUNCE_UNIFORMS, { kind: "dna", instanced: false, flexAmp: 0.012, opacity: 0.99 });
+      mA.uniforms.uPhaseSingle.value = i * 1.4;
+      mB.uniforms.uPhaseSingle.value = i * 1.4 + 2.1;
+      mD.uniforms.uPhaseSingle.value = i * 1.7;
+      const mR = this.createOpticalRippleMat(0xe5b24c);
       const sA = new THREE.Mesh(hybridRnaGeo, mA);
       const sB = new THREE.Mesh(hybridRnaGeo, mB);
       const sD = new THREE.Mesh(hybridDnaGeo, mD);
@@ -2345,8 +2427,8 @@ class OozeMicroscope3D {
       createDICOrganelleMaterial({
         isVacuole: false,
         baseColor: new THREE.Color(0xfcfef6),
-        darkColor: new THREE.Color(0x4e5846),
-        beckeColor: new THREE.Color(0x101710),
+        darkColor: new THREE.Color(0x425648),
+        beckeColor: new THREE.Color(0x101c16),
         alpha: 0.97,
       }),
       this.MAX_TRAFFIC
@@ -2354,22 +2436,146 @@ class OozeMicroscope3D {
     this.trafficMesh.count = 0;
     this.trafficMesh.frustumCulled = false;
     this.trafficMesh.renderOrder = 8;
-    // Initialize instanceColor buffer so USE_INSTANCING_COLOR activates cleanly on frame 1
     const initCol = new THREE.Color(0xffffff);
     for (let i = 0; i < this.MAX_TRAFFIC; i++) this.trafficMesh.setColorAt(i, initCol);
     this.trafficMesh.instanceColor.needsUpdate = true;
     this.cellGroup.add(this.trafficMesh);
 
-    // Subtle Optical Refractive Reaction Micro-Droplets (low-contrast organic condensation beads)
+    // Subtle Optical Refractive Reaction Micro-Droplets
     this.MAX_SPARKS = 140;
     this.sparkMesh = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(0.026, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }),
       this.MAX_SPARKS
     );
     this.sparkMesh.count = 0;
     this.sparkMesh.renderOrder = 11;
     this.worldGroup.add(this.sparkMesh);
+  }
+
+  /* Build & asynchronously bake the 2.5D paged bounce-light volume (<= 7 ms slices + smooth arrival fade) */
+  scheduleBounceBake(force = false) {
+    const s = this.state;
+    const radBucket = Math.round((this.cellRadius || 1.6) * 2);
+    const sig = `${s.membranes > 0 ? 1 : 0}:${radBucket}:${s.organelles > 0 ? 1 : 0}:${s.nucleus > 0 ? 1 : 0}:${s.eukaryotic > 0 ? 1 : 0}:${Math.min(s.mitochondria, 6)}:${s.kingdom}:${s.evoTier}`;
+    if (!force && sig === this._lastBounceSig) return;
+    this._lastBounceSig = sig;
+
+    const floorZ = this.FLOOR_Z ?? -3.4;
+    const cellY = 0 - floorZ; // Height of focal cell plane above benthic floor (3.4)
+    const r = Math.max(1.4, this.cellRadius || 1.8);
+
+    const lights = [...(this.benthicEnv?.lights || [])];
+    const blockers = [...(this.benthicEnv?.blockers || [])];
+
+    // Oblique overhead darkfield condenser light area illuminating the central cell & bouncing off wet seabed!
+    lights.push({
+      kind: "rect",
+      center: [-1.4, cellY + 2.2, 1.3],
+      axisU: [3.0, 0, 0],
+      axisV: [0, 0, 2.6],
+      color: [0.46, 0.86, 0.78],
+      power: 16.0,
+      reach: 15.0,
+      facing: { normal: [0.22, -0.94, -0.22], frontBias: 0.25 },
+    });
+
+    // Living cellular inner bioluminescence (restrained so colored bounce reads clearly without blowing out cytoplasm!)
+    lights.push({
+      kind: "point",
+      position: [0, cellY + 0.15, 0],
+      color: s.kingdom === "plant" ? [0.28, 0.94, 0.48] : s.kingdom === "fungi" ? [0.92, 0.64, 0.26] : [0.32, 0.88, 0.66],
+      power: s.membranes > 0 ? 5.2 + Math.min(r, 3.5) * 1.1 : 4.2,
+      reach: 7.5,
+    });
+
+    if (s.nucleus > 0 && s.membranes > 0) {
+      lights.push({
+        kind: "point",
+        position: [0, cellY + 0.35, 0],
+        color: [0.96, 0.78, 0.44],
+        power: 4.5,
+        reach: 5.5,
+      });
+      blockers.push({
+        minX: -0.62, maxX: 0.62,
+        minY: cellY - 0.35, maxY: cellY + 0.35,
+        minZ: -0.62, maxZ: 0.62,
+      });
+    }
+
+    // Warm ATP bioenergetic bounce emitters radiating from Mitochondria!
+    const mitoCount = Math.min(this.mitoMeshes.length || s.mitochondria, 6);
+    for (let i = 0; i < mitoCount; i++) {
+      const m = this.mitoMeshes[i];
+      const ang = i === 0 ? 0.24 : i * 2.39996 + 0.24;
+      const mx = m ? m.position.x : Math.cos(ang) * r * 0.62;
+      const my = m ? m.position.y : Math.sin(ang) * r * 0.58;
+      lights.push({
+        kind: "point",
+        position: [mx, cellY + 0.28, my],
+        color: [1.0, 0.50, 0.12],
+        power: 6.4,
+        reach: 4.8,
+      });
+    }
+
+    // Chlorophyll plastid emitters in Plantae kingdom or Organelle network
+    const greenCount = s.kingdom === "plant" ? 4 : Math.min(s.organelles, 3);
+    for (let i = 0; i < greenCount; i++) {
+      const ang = (i / Math.max(1, greenCount)) * Math.PI * 2 + 0.75;
+      lights.push({
+        kind: "point",
+        position: [Math.cos(ang) * r * 0.64, cellY + 0.20, Math.sin(ang) * r * 0.58],
+        color: [0.22, 0.90, 0.52],
+        power: 3.4,
+        reach: 4.4,
+      });
+    }
+
+    // Daughter blastomere satellite aura bounce
+    const daughterCount = s.evoTier >= 4 ? 6 : s.evoTier >= 2 ? 2 : 0;
+    for (let i = 0; i < daughterCount; i++) {
+      const ang = daughterCount === 6 ? (i / 6) * Math.PI * 2 : i * Math.PI + 0.34;
+      const dist = r * (s.evoTier >= 4 ? 1.35 : 1.44);
+      lights.push({
+        kind: "point",
+        position: [Math.cos(ang) * dist * 1.08, cellY + 0.18, Math.sin(ang) * dist * 0.90],
+        color: [0.36, 0.88, 0.68],
+        power: 4.2,
+        reach: 4.8,
+      });
+    }
+
+    const bounceScene = {
+      lights,
+      blockers,
+      settings: {
+        bounds: { minX: -18, maxX: 18, minZ: -12, maxZ: 12 },
+        pageMetres: 4.0,
+        innerCells: 10,
+        dirInnerCells: 5,
+        heights: [0.35, 1.55, 3.25, 4.85],
+        topFade: [5.4, 8.8],
+        maxIrradiance: 10.0,
+        softening: 1.35,
+        sliceMs: 7,
+        includeAutoBounce: true,
+      },
+    };
+
+    const bakeToken = ++this._bounceBakeToken;
+    const arrivalToken = this.bounceArrival.begin();
+    bakeBounceLightInSlices(bounceScene, () => bakeToken === this._bounceBakeToken)
+      .then((volume) => {
+        if (!volume || bakeToken !== this._bounceBakeToken) return;
+        const alreadyArrived = this.bounceArrival.hasArrived();
+        this._bounceGpu = installBounceVolume(BOUNCE_UNIFORMS, volume, this._bounceGpu, alreadyArrived);
+        this.bounceArrival.markReady(arrivalToken);
+        this.bounceLightStats = volume.stats;
+        if (alreadyArrived) setBounceStrength(BOUNCE_UNIFORMS, 1.0);
+      })
+      .catch(() => {});
   }
 
   /* Initialize 1-to-1 Viscous Low-Reynolds-Number Physics Bodies (ZERO cartoon rapid spinning!) */
@@ -2421,10 +2627,11 @@ class OozeMicroscope3D {
   initHydrothermalNutrients() {
     this.nutMat = createOpticalLipidDropletMaterial();
     const nutGeo = new THREE.SphereGeometry(0.112, 22, 18);
-    const haloGeo = new THREE.PlaneGeometry(0.32, 0.32);
+    const haloGeo = new THREE.PlaneGeometry(0.46, 0.46);
     const haloMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
       vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
       fragmentShader: `
         varying vec2 vUv;
@@ -2432,11 +2639,11 @@ class OozeMicroscope3D {
           vec2 p = (vUv - 0.5) * 2.0;
           float d = length(p);
           if (d > 1.0) discard;
-          float brightHalo = exp(-pow((d - 0.72) / 0.10, 2.0)) * 0.42;
-          float shD = length(p - vec2(0.14, -0.14));
-          float sh = smoothstep(0.92, 0.45, shD) * 0.24;
-          vec3 col = mix(vec3(0.14, 0.17, 0.12), vec3(0.96, 0.98, 0.91), brightHalo / max(brightHalo + sh, 0.001));
-          gl_FragColor = vec4(col, clamp(brightHalo + sh, 0.0, 0.55));
+          float coreGlow = exp(-d * d * 4.5) * 0.42;
+          float phaseRing = exp(-pow((d - 0.62) / 0.14, 2.0)) * 0.28;
+          vec3 col = mix(vec3(0.86, 0.56, 0.14), vec3(1.25, 1.02, 0.52), coreGlow / max(coreGlow + phaseRing, 0.001));
+          float a = clamp(coreGlow + phaseRing, 0.0, 0.58) * smoothstep(1.0, 0.72, d);
+          gl_FragColor = vec4(col * a, a);
         }
       `,
     });
@@ -2669,9 +2876,11 @@ class OozeMicroscope3D {
       triad.sA.visible = true;
       triad.sB.visible = true;
       triad.sD.visible = true;
-      triad.mA.uniforms.uOpacity.value = 0.96;
-      triad.mB.uniforms.uOpacity.value = 0.96;
-      triad.mD.uniforms.uUnfurl.value = 0.0;
+      triad.mA.uniforms.uOpacity.value = 0.98;
+      triad.mB.uniforms.uOpacity.value = 0.98;
+      triad.mA.uniforms.uGrowthSingle.value = 1.0;
+      triad.mB.uniforms.uGrowthSingle.value = 1.0;
+      triad.mD.uniforms.uGrowthSingle.value = 0.0;
       triad.mD.uniforms.uOpacity.value = 0.0;
     }
     this.fusionAnims.push({ pA, pB, center, triad, baseAng: Math.atan2(pB.y - pA.y, pB.x - pA.x), t: 0, dur: 0.86 });
@@ -3053,6 +3262,7 @@ class OozeMicroscope3D {
       this.daughterMeshes[i].userData.baseAngle =
         targetDaughters === 6 ? (i / 6) * Math.PI * 2 : i * Math.PI + 0.34;
     }
+    this.scheduleBounceBake(initial);
   }
 
   updateLayoutMode() {
@@ -3853,7 +4063,10 @@ class OozeMicroscope3D {
       }
     }
 
-    // Write calm, viscous transforms + 5'->3' linear polymerization growth to photogrammetry RNA & DNA!
+    // Write calm, viscous transforms + 5'->3' linear polymerization growth + contact AO shadows for sculpted 3D RNA & DNA!
+    // Gently adapt visual scale at high molecular counts so cytoplasm & organelles stay crisp and breathable!
+    const rnaDensityScale = lerp(0.84, 0.54, smoothstep01(24, 150, nRna));
+    const dnaDensityScale = lerp(0.96, 0.74, smoothstep01(18, 90, nDna));
     let rnaGrowthDirty = false;
     for (let i = 0; i < nRna; i++) {
       const r = this.rnaData[i];
@@ -3868,13 +4081,25 @@ class OozeMicroscope3D {
         rnaGrowthDirty = true;
       }
 
+      const rollX = r.rot.x + Math.sin(this.t * 0.65 + r.phase) * 0.16;
+      const rollY = r.rot.y + Math.cos(this.t * 0.55 + r.phase) * 0.14;
+      const sc = r.scale * rnaDensityScale;
       this.dummy.position.copy(r.pos);
-      this.dummy.rotation.set(r.rot.x, r.rot.y, r.rot.z);
-      this.dummy.scale.setScalar(r.scale);
+      this.dummy.rotation.set(rollX, rollY, r.rot.z);
+      this.dummy.scale.setScalar(sc);
       this.dummy.updateMatrix();
       this.rnaMesh.setMatrixAt(i, this.dummy.matrix);
+
+      // Grounded cytoplasmic contact AO shadow slightly SE & beneath the floating 3D RNA helix
+      this.dummy.position.set(r.pos.x + 0.04, r.pos.y - 0.04, r.pos.z - 0.085);
+      this.dummy.rotation.set(0, 0, r.rot.z);
+      this.dummy.scale.set(sc * 0.95 * r.growth, sc * 0.85, 1);
+      this.dummy.updateMatrix();
+      this.rnaShadowMesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.rnaMesh.instanceMatrix.needsUpdate = true;
+    this.rnaShadowMesh.count = nRna;
+    this.rnaShadowMesh.instanceMatrix.needsUpdate = true;
     if (rnaGrowthDirty) this.rnaGrowthAttr.needsUpdate = true;
 
     let dnaGrowthDirty = false;
@@ -3891,13 +4116,24 @@ class OozeMicroscope3D {
         dnaGrowthDirty = true;
       }
 
+      const rollX = d.rot.x + this.t * 0.24 + d.phase * 0.4;
+      const rollY = d.rot.y + Math.sin(this.t * 0.45 + d.phase) * 0.16;
+      const sc = d.scale * dnaDensityScale;
       this.dummy.position.copy(d.pos);
-      this.dummy.rotation.set(d.rot.x, d.rot.y, d.rot.z);
-      this.dummy.scale.setScalar(d.scale);
+      this.dummy.rotation.set(rollX, rollY, d.rot.z);
+      this.dummy.scale.setScalar(sc);
       this.dummy.updateMatrix();
       this.dnaMesh.setMatrixAt(i, this.dummy.matrix);
+
+      this.dummy.position.set(d.pos.x + 0.05, d.pos.y - 0.05, d.pos.z - 0.10);
+      this.dummy.rotation.set(0, 0, d.rot.z);
+      this.dummy.scale.set(sc * 1.04 * d.growth, sc * 1.12, 1);
+      this.dummy.updateMatrix();
+      this.dnaShadowMesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.dnaMesh.instanceMatrix.needsUpdate = true;
+    this.dnaShadowMesh.count = nDna;
+    this.dnaShadowMesh.instanceMatrix.needsUpdate = true;
     if (dnaGrowthDirty) this.dnaGrowthAttr.needsUpdate = true;
   }
 
@@ -4119,11 +4355,22 @@ class OozeMicroscope3D {
     this.cupTarget = Math.max(0, this.cupTarget - dt * 2.2);
 
     this.slideMat.uniforms.uTime.value = this.t;
+    this.slideMat.uniforms.uCellRadius.value = wantMem ? this.cellRadius : 1.72;
+    this.slideMat.uniforms.uCellPresence.value = Math.max(this.memCrystallize, this.coacFade * 0.85);
     this.bokehField.material.uniforms.uTime.value = this.t;
     this.bridgeMat.uniforms.uTime.value = this.t;
     this.nutMat.uniforms.uTime.value = this.t;
     this.rnaPhotoMat.uniforms.uTime.value = this.t;
     this.dnaPhotoMat.uniforms.uTime.value = this.t;
+
+    // Smoothly ease baked 2.5D bounce-light volume in on arrival & animate hydrothermal vents
+    if (this.bounceArrival) {
+      setBounceStrength(BOUNCE_UNIFORMS, this.bounceArrival.update(1.0, this.t));
+    }
+    if (this.benthicEnv) {
+      const pulses = this.ventRings.map((ring) => ring.userData.pulse || 0);
+      this.benthicEnv.update(this.t, pulses);
+    }
 
     const updateMemUniforms = (mat) => {
       mat.uniforms.uTime.value = this.t;
@@ -4435,9 +4682,9 @@ class OozeMicroscope3D {
 
         tr.sA.position.copy(posA);
         tr.sB.position.copy(posB);
-        tr.sA.rotation.z = f.baseAng + twist * 0.45;
-        tr.sB.rotation.z = f.baseAng + Math.PI + twist * 0.45;
-        const rnaSc = lerp(1.08, 0.86, u);
+        tr.sA.rotation.set(u * 1.2, 0.22, f.baseAng + twist * 0.45);
+        tr.sB.rotation.set(-u * 1.2, -0.22, f.baseAng + Math.PI + twist * 0.45);
+        const rnaSc = lerp(1.16, 0.90, u);
         tr.sA.scale.setScalar(rnaSc);
         tr.sB.scale.setScalar(rnaSc);
 
@@ -4446,21 +4693,24 @@ class OozeMicroscope3D {
         tr.mB.uniforms.uTime.value = this.t;
         tr.mA.uniforms.uOpacity.value = rnaAlpha;
         tr.mB.uniforms.uOpacity.value = rnaAlpha;
-        tr.mA.uniforms.uTint.value.copy(sageTint).lerp(goldTint, u * 0.82);
-        tr.mB.uniforms.uTint.value.copy(sageTint).lerp(goldTint, u * 0.82);
+        tr.mA.uniforms.uGlowBoost.value = 1.0 + u * 1.4;
+        tr.mB.uniforms.uGlowBoost.value = 1.0 + u * 1.4;
+        tr.mA.uniforms.uTint.value.copy(sageTint).lerp(goldTint, u * 0.85);
+        tr.mB.uniforms.uTint.value.copy(sageTint).lerp(goldTint, u * 0.85);
 
         // Converging optical phase compression halo right around the active hybridization zone!
         tr.sR.position.copy(f.center);
         tr.sR.position.z = 0.12;
         tr.mR.uniforms.uProgress.value = clamp(1.0 - u * 0.82, 0.12, 1.0);
-        tr.mR.uniforms.uOpacity.value = Math.sin(clamp(f.t, 0, 1) * Math.PI) * 0.58;
+        tr.mR.uniforms.uOpacity.value = Math.sin(clamp(f.t, 0, 1) * Math.PI) * 0.64;
 
         tr.sD.position.copy(f.center);
-        tr.sD.position.z = 0.19;
-        tr.sD.rotation.z = f.baseAng + twist * 0.35;
-        tr.sD.scale.setScalar(lerp(0.72, 1.06, easeOutCubic(zipPhase)));
+        tr.sD.position.z = 0.20;
+        tr.sD.rotation.set(zipPhase * Math.PI * 1.1, 0.18, f.baseAng + twist * 0.35);
+        tr.sD.scale.setScalar(lerp(0.84, 1.16, easeOutCubic(zipPhase)));
         tr.mD.uniforms.uTime.value = this.t;
-        tr.mD.uniforms.uUnfurl.value = easeOutCubic(zipPhase);
+        tr.mD.uniforms.uGrowthSingle.value = easeOutCubic(zipPhase);
+        tr.mD.uniforms.uGlowBoost.value = 1.8 - zipPhase * 0.65;
         tr.mD.uniforms.uOpacity.value = smoothstep01(0.42, 0.74, f.t) * (1 - smoothstep01(0.88, 1.0, f.t)) * 0.99;
       }
     }
@@ -4510,7 +4760,7 @@ class OozeMicroscope3D {
     this.lastTs = ts;
     if (this.shell.style.display !== "none") {
       this.update(dt);
-      this.bloomPipeline.render(this.scene, this.camera, this.t);
+      this.bloomPipeline.render(this.scene, this.camera, this.t, this.camZoom);
     }
     this.rafId = requestAnimationFrame((nextTs) => this.loop(nextTs));
   }
