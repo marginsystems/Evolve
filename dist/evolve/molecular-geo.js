@@ -517,16 +517,20 @@ export function createSculptedBiopolymerMaterial(
 
         vec3 directDiff = albedo * (ambCol * shadowSide + keyCol * diffKey * 0.92 + rimCol * diffRim * 0.24);
         vec3 directSpec = keyCol * specKey + rimCol * specRim;
-        vec3 fresnelRim = mix(sssCol, vec3(0.95, 0.98, 0.90), 0.28) * fresnel * 0.36;
+        vec3 fresnelRim = mix(sssCol, vec3(0.95, 0.98, 0.90), 0.28) * fresnel * 0.38;
 
-        vec3 col = (directDiff + bDiff * 0.58) * ao
-                 + (directSpec + bSpec * 0.65 + fresnelRim) * (0.55 + 0.45 * ao)
-                 + sssCol * sss * 0.22
+        vec3 col = (directDiff + bDiff * 0.62) * ao
+                 + (directSpec + bSpec * 0.68 + fresnelRim) * (0.55 + 0.45 * ao)
+                 + sssCol * sss * 0.24
                  + emissive * uGlowBoost * (0.55 + 0.45 * vCreviceAo);
+
+        // Volumetric intracellular cytosol medium tinting so deeper strands physically sit inside the translucent jade fluid!
+        float fluidDepth = clamp((0.28 - vWorldPos.z) / 0.85, 0.0, 1.0);
+        col = mix(col, vec3(0.020, 0.095, 0.078), fluidDepth * 0.26);
 
         col += vec3(1.10, 1.22, 0.76) * growthTip * 1.15;
 
-        float focusAlpha = mix(1.0, 0.86, clamp(abs(vWorldPos.z) / 0.70, 0.0, 1.0));
+        float focusAlpha = mix(1.0, 0.88, clamp(abs(vWorldPos.z) / 0.70, 0.0, 1.0));
         gl_FragColor = vec4(col, uOpacity * focusAlpha * polyMask);
       }
     `,

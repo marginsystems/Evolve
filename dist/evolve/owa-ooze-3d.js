@@ -502,6 +502,15 @@ function createOrganellePhotoMaterial(
         vec4 s = texture2D(tMap, vUv);
         if (s.a < 0.012) discard;
 
+        // Adaptive subtle unsharp micro-detail keeps cristae, ER ribosomes & nuclear pores crisp at 360% zoom!
+        vec3 sBlur = (
+          texture2D(tMap, vUv + vec2(0.0026, 0.0)).rgb +
+          texture2D(tMap, vUv - vec2(0.0026, 0.0)).rgb +
+          texture2D(tMap, vUv + vec2(0.0, 0.0026)).rgb +
+          texture2D(tMap, vUv - vec2(0.0, 0.0026)).rgb
+        ) * 0.25;
+        vec3 sharpRgb = clamp(s.rgb + (s.rgb - sBlur) * 0.45, vec3(0.0), vec3(1.2));
+
         vec2 c = (vUv - 0.5) * 2.0;
         float r = length(c);
 
@@ -515,38 +524,46 @@ function createOrganellePhotoMaterial(
           unfurlMask = smoothstep(0.0, 1.0, uUnfurl);
         }
 
-        // Crisp sculptural 3D illumination over the 1000x photogrammetry plate
-        vec3 N = normalize(vWorldNormal);
+        // World-space procedural cellular micro-membrane relief (infinitely sharp at 360% magnification!)
+        vec2 mp = vWorldPos.xy * 11.5;
+        float mA = sin(mp.x * 1.7 + cos(mp.y * 1.9 + uPhase)) * cos(mp.y * 1.6 - sin(mp.x * 1.5));
+        float mB = sin(mp.x * 3.9 - mp.y * 3.4 + uPhase * 2.0) * 0.45;
+        float microGrain = (mA * 0.65 + mB * 0.35);
+        vec3 N = normalize(vWorldNormal + vec3(
+          cos(mp.x * 1.7 + mp.y * 1.2) * 0.16,
+          sin(mp.y * 1.6 - mp.x * 1.3) * 0.16,
+          0.0
+        ));
         vec3 V = normalize(vViewDirW);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndv, 2.6);
+        float fresnel = pow(1.0 - ndv, 2.5);
 
-        // Preserve rich photogrammetry detail with subtle micro-contrast for AgX linear pipeline
-        vec3 baseCol = max(s.rgb, vec3(0.0)) * uTint;
+        // Cohesive darkfield-translucent organelle tone harmonized with deep jade-emerald cytosol
+        vec3 baseCol = max(sharpRgb, vec3(0.0)) * uTint * (0.94 + microGrain * 0.08);
         vec3 Lkey = normalize(vec3(-0.56, 0.58, 0.59));
-        float keyDiff = 0.58 + 0.52 * max(dot(N, Lkey), 0.0);
+        float keyDiff = 0.52 + 0.58 * max(dot(N, Lkey), 0.0);
         vec3 H = normalize(Lkey + V);
-        float spec = pow(max(dot(N, H), 0.0), 30.0) * 0.24;
+        float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.32 * (0.78 + 0.22 * microGrain);
 
         // Baked 2.5D Paged Bounce Light (catches warm ATP / hydrothermal amber & emerald bounce!)
         vec3 bDiff;
         vec3 bSpec;
-        evalEvolveBounce(vWorldPos, N, V, baseCol, 0.34, 0.90, bDiff, bSpec);
+        evalEvolveBounce(vWorldPos, N, V, baseCol, 0.30, 0.95, bDiff, bSpec);
 
-        // Subtle curved-dome peripheral AO darkening right at the outer silhouette tuck
-        float rimAo = mix(0.68, 1.0, smoothstep(0.96, 0.38, r));
-        vec3 col = baseCol * vec3(0.68, 0.73, 0.67) * keyDiff * rimAo
-                 + bDiff * 0.58
-                 + vec3(0.95, 0.97, 0.90) * spec
-                 + bSpec * 0.68
-                 + uRimCol * fresnel * uRimStrength;
+        // Curved-dome peripheral AO tuck + subtle jade fluid absorption at outer membrane edge
+        float rimAo = mix(0.56, 1.0, smoothstep(0.96, 0.34, r));
+        vec3 col = baseCol * vec3(0.56, 0.64, 0.58) * keyDiff * rimAo
+                 + bDiff * 0.62
+                 + vec3(0.92, 0.98, 0.90) * spec
+                 + bSpec * 0.72
+                 + uRimCol * fresnel * (uRimStrength * 1.15);
 
         // Living bioenergetic inner glow (ATP mitochondrial cristae / chlorophyll thylakoids!)
         if (uEmissiveGain > 0.001) {
           float pulse = 0.84 + 0.16 * sin(uTime * 2.1 + uPhase);
-          float lumaTex = dot(s.rgb, vec3(0.3, 0.55, 0.15));
+          float lumaTex = dot(sharpRgb, vec3(0.3, 0.55, 0.15));
           float coreMask = smoothstep(0.88, 0.18, r);
-          col += uEmissiveTint * uEmissiveGain * 0.72 * pulse * coreMask * (0.45 + 0.75 * lumaTex);
+          col += uEmissiveTint * uEmissiveGain * 0.78 * pulse * coreMask * (0.45 + 0.75 * lumaTex);
         }
 
         if (uPinch > 0.01) {
@@ -811,15 +828,14 @@ function createDICMembraneMaterial({
   });
 }
 
-// 5. Real 1000x Living Granular Cytoplasm Bed (Bounce-lit + Backlit Translucency + Cortical Cavity AO!)
-function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.92, tintHex = 0xcfdcc8) {
+// 5. Infinite-Resolution Volumetric Multi-Layer Parallax Living Cytosol (Razor-Sharp at 360%+ Zoom!)
+function createDICCytoplasmMaterial(_unusedCytoTex, opacityScale = 0.94, tintHex = 0xcfdcc8) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.BackSide,
     uniforms: {
       ...BOUNCE_UNIFORMS,
-      tCyto: { value: cytoTex },
       uTime: { value: 0 },
       uPulse: { value: 0 },
       uUpgradeWave: { value: 0 },
@@ -884,7 +900,6 @@ function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.92, tintHex = 0xcf
     `,
     fragmentShader: `
       ${EVOLVE_BOUNCE_GLSL}
-      uniform sampler2D tCyto;
       uniform float uTime;
       uniform float uOpacity;
       uniform float uCrystallize;
@@ -897,42 +912,177 @@ function createDICCytoplasmMaterial(cytoTex, opacityScale = 0.92, tintHex = 0xcf
       varying vec3 vViewDirW;
       varying vec3 vLocalPos;
 
+      float hash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+      vec2 hash22(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.xx + p3.yz) * p3.zy);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbmCyto(vec2 p) {
+        const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+        p = mat2(0.798, -0.602, 0.602, 0.798) * p;
+        float v = 0.0;
+        v += 0.50 * vnoise(p); p = rot * p * 2.09 + vec2(3.7, -5.1);
+        v += 0.27 * vnoise(p); p = rot * p * 2.11 + vec2(-4.2, 2.9);
+        v += 0.14 * vnoise(p); p = rot * p * 2.07 + vec2(6.4, 1.8);
+        v += 0.09 * vnoise(p);
+        return v;
+      }
+
+      // Razor-sharp Voronoi actin / microtubule cytoskeletal web (continuous fwidth anti-aliasing, zero grid seams!)
+      float actinWeb(vec2 p, float t) {
+        float px = max(fwidth(p.x), fwidth(p.y));
+        vec2 n = floor(p);
+        vec2 f = fract(p);
+        float d1 = 8.0;
+        float d2 = 8.0;
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 h = hash22(n + g);
+            vec2 o = 0.5 + 0.38 * sin(t * 0.28 + 6.2831 * h);
+            vec2 r = g + o - f;
+            float d = dot(r, r);
+            if (d < d1) {
+              d2 = d1;
+              d1 = d;
+            } else if (d < d2) {
+              d2 = d;
+            }
+          }
+        }
+        float edge = sqrt(d2) - sqrt(d1);
+        float fw = max(px * 1.35, 0.008);
+        return smoothstep(0.068 + fw, max(0.004, 0.014 - fw * 0.4), edge);
+      }
+
+      // Fast 1-tap analytical 3D spherical micro-vesicle & ribosome layer (continuous fwidth, zero grid seams, 9x faster!)
+      vec4 microVesicleLayer(vec2 p, float t, float seedOff, float densityCut, float minR, float maxR, vec3 Lkey, vec3 V) {
+        // Continuous pixel width BEFORE fract() completely eliminates 2x2 quad boundary grid hairlines!
+        float fw = max(max(fwidth(p.x), fwidth(p.y)) * 1.15, 0.003);
+        vec2 cell = floor(p);
+        vec2 f = fract(p);
+        float presence = hash21(cell * 1.37 + seedOff * 2.1);
+        if (presence < densityCut) return vec4(0.0);
+
+        vec2 rnd = hash22(cell + seedOff);
+        vec2 drift = 0.045 * vec2(sin(t * 0.65 + rnd.x * 6.28), cos(t * 0.58 + rnd.y * 6.28));
+        // Confined to [0.27..0.73] with rad <= 0.21 so every sphere fits strictly inside its cell with zero clipping!
+        vec2 center = mix(vec2(0.31), vec2(0.69), rnd) + drift;
+        vec2 delta = f - center;
+        float rad = mix(minR, maxR, hash21(cell * 2.71 + seedOff));
+        float dist = length(delta);
+        if (dist > rad + fw * 1.5) return vec4(0.0);
+
+        float mask = smoothstep(rad + fw, max(0.0, rad - fw), dist);
+        vec2 nXY = delta / max(rad, 1e-4);
+        float nZ = sqrt(max(0.02, 1.0 - min(0.98, dot(nXY, nXY))));
+        vec3 Ns = normalize(vec3(nXY, nZ));
+        float ndl = max(dot(Ns, Lkey), 0.0);
+        float spec = pow(max(dot(Ns, normalize(Lkey + V)), 0.0), 34.0);
+        float rim = pow(1.0 - nZ, 2.2);
+
+        float warmPick = hash21(cell * 4.13 + seedOff);
+        vec3 base = warmPick > 0.78
+          ? vec3(0.32, 0.25, 0.08)
+          : mix(vec3(0.05, 0.24, 0.19), vec3(0.11, 0.34, 0.27), rnd.x);
+        vec3 sCol = base * (0.34 + 0.92 * ndl)
+                  + vec3(0.36, 0.82, 0.68) * rim * 0.38
+                  + vec3(0.95, 1.0, 0.88) * spec * 0.72;
+        float a = mask * mix(0.42, 0.78, rim * 0.55 + ndl * 0.45);
+        return vec4(sCol * a, a);
+      }
+
       void main() {
         vec3 N = normalize(vNormalV);
         vec3 V = normalize(vViewDirV);
+        vec3 Vw = normalize(vViewDirW);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
         float dic = dot(normalize(N.xy + vec2(1e-4)), uDicDir);
+        vec3 Lkey = normalize(vec3(-0.56, 0.58, 0.59));
 
-        vec2 uv = vLocalPos.xy * 0.46 + 0.5 + vec2(sin(uTime * 0.10) * 0.018, cos(uTime * 0.08) * 0.015);
-        vec3 raw = texture2D(tCyto, uv).rgb;
-        float lum = dot(raw, vec3(0.30, 0.55, 0.15));
-        vec3 neutralGran = mix(vec3(lum), raw, 0.62);
-        vec3 crisp = clamp((neutralGran - 0.44) * 1.48 + 0.46, 0.02, 1.0);
+        // World-space coordinates keep intracellular micro-biology consistent across cell growth & razor-sharp at 360%+ zoom!
+        vec2 wp = vWorldPos.xy;
+        vec2 swirl = vec2(sin(uTime * 0.14 + wp.y * 0.45), cos(uTime * 0.12 - wp.x * 0.45)) * 0.06;
 
-        // Rich living backlit emerald-celadon cytoplasm with natural cortical AO depth curve!
-        vec3 deepInterior = vec3(0.045, 0.125, 0.105);
-        vec3 luminousCore = crisp * uTint * vec3(0.46, 0.58, 0.47);
+        // 3D parallax tangent offsets (depth-layered fluid volume inside the curved membrane!)
+        vec2 pDeep = wp * 1.45 + swirl * 0.6 + Vw.xy * 0.34;
+        vec2 pMid  = wp * 1.15 + swirl * 1.0 + Vw.xy * 0.18;
+        vec2 pVes1 = mat2(0.86, -0.51, 0.51, 0.86) * (wp * 3.25 + swirl * 1.3 + Vw.xy * 0.12);
+        vec2 pVes2 = mat2(0.54, 0.84, -0.84, 0.54) * (wp * 7.60 - swirl * 0.9 + Vw.xy * 0.05);
+
+        // Mid-layer domain-warped volumetric protoplasm & liquid micro-normals
+        vec2 q = vec2(fbmCyto(pMid * 0.75 + vec2(1.4, -2.3)), fbmCyto(pMid * 0.75 + vec2(-3.1, 4.7))) - 0.5;
+        vec2 mp = pMid + q * 0.85;
+        float hC = fbmCyto(mp * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
+        float hX = fbmCyto((mp + vec2(0.05, 0.0)) * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
+        float hY = fbmCyto((mp + vec2(0.0, 0.05)) * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
+        vec3 liquidN = normalize(normalize(vWorldNormal) + vec3((hC - hX) * 1.45, (hC - hY) * 1.45, 0.0));
+
+        // Refracted intracellular condenser caustic shimmer (harmonizes with ocean caustics outside!)
+        float caustA = abs(fbmCyto(mp * 1.6 + vec2(uTime * 0.055, -uTime * 0.04)) * 2.0 - 1.0);
+        float caustB = abs(fbmCyto(mp * 2.15 + vec2(-uTime * 0.045, uTime * 0.05) + 3.4) * 2.0 - 1.0);
+        float innerCaustic = pow(clamp(1.0 - min(caustA, caustB), 0.0, 1.0), 4.6);
+
+        // Cohesive deep translucent living jade-emerald cytosol (never muddy flat oatmeal!)
+        vec3 deepCavity   = vec3(0.012, 0.048, 0.044);
+        vec3 livingJade   = vec3(0.036, 0.132, 0.102);
+        vec3 backlitHeart = vec3(0.074, 0.205, 0.140);
         float innerBowl = smoothstep(0.04, 0.72, ndv);
-        vec3 baseAlbed = mix(deepInterior, luminousCore, 0.28 + 0.72 * innerBowl);
+        vec3 gelCol = mix(deepCavity, livingJade, 0.25 + 0.75 * hC);
+        gelCol = mix(gelCol, backlitHeart, smoothstep(0.32, 0.82, hC) * innerBowl * 0.65);
+        gelCol *= mix(vec3(1.0), uTint, 0.45);
 
-        // Translucent hyaline aquamarine ectoplasm band hugging the inner bilayer wall
-        float ectoplasm = smoothstep(0.44, 0.10, ndv);
-        vec3 hyalineCol = vec3(0.08, 0.24, 0.21);
-        baseAlbed = mix(baseAlbed, hyalineCol, ectoplasm * 0.56);
+        // Translucent hyaline aquamarine ectoplasm collar hugging the inner membrane wall
+        float ectoplasm = smoothstep(0.42, 0.08, ndv);
+        gelCol = mix(gelCol, vec3(0.042, 0.175, 0.158), ectoplasm * 0.58);
 
-        // Oblique darkfield condenser transmission + cortical cavity ambient occlusion!
-        float corticalAo = mix(0.48, 1.04, smoothstep(0.06, 0.56, ndv));
-        vec3 lit = baseAlbed * (0.64 + dic * 0.24 + ndv * 0.16) * corticalAo;
+        // Layer 1: Deep translucent cytoskeletal actin / microtubule lattice (single fast Voronoi + fine ridged filament sheen!)
+        float web1 = actinWeb(pDeep + q * 0.65, uTime);
+        float fineFib = pow(clamp(1.0 - abs(fbmCyto(pDeep * 3.1 + q * 0.8) * 2.0 - 1.0), 0.0, 1.0), 5.5);
+        vec3 actinCol = vec3(0.08, 0.28, 0.22) * (web1 * 0.58 + fineFib * 0.42) * (0.35 + 0.65 * innerBowl);
 
-        // Baked 2.5D Paged Bounce Light (warm mitochondrial ATP bounce + vent rim bounce!)
+        // Oblique darkfield illumination + cortical cavity AO + wet liquid specular
+        float corticalAo = mix(0.42, 1.04, smoothstep(0.05, 0.54, ndv));
+        float ndl = max(dot(liquidN, Lkey), 0.0);
+        float liqSpec = pow(max(dot(liquidN, normalize(Lkey + Vw)), 0.0), 36.0) * 0.16;
+
+        // Baked 2.5D Paged Bounce Light (warm hydrothermal & ATP light glowing through the gel!)
         vec3 bDiff;
         vec3 bSpec;
-        evalEvolveBounce(vWorldPos, normalize(vWorldNormal), normalize(vViewDirW), baseAlbed, 0.48, 0.45, bDiff, bSpec);
-        lit += bDiff * 0.64 + bSpec * 0.35;
+        evalEvolveBounce(vWorldPos, liquidN, Vw, gelCol, 0.42, 0.65, bDiff, bSpec);
+
+        vec3 lit = gelCol * (0.58 + ndl * 0.48 + dic * 0.16) * corticalAo
+                 + actinCol * corticalAo
+                 + vec3(0.14, 0.42, 0.34) * innerCaustic * (0.14 + 0.24 * innerBowl) * corticalAo
+                 + bDiff * 0.72
+                 + vec3(0.45, 0.84, 0.74) * liqSpec
+                 + bSpec * 0.42;
+
+        // Layer 2 & 3: Infinitely sharp analytical 3D micro-vesicles & catalytic ribosomes (zero grid seams!)
+        vec4 vesDeep = microVesicleLayer(pVes1, uTime, 11.3, 0.52, 0.10, 0.21, Lkey, Vw);
+        vec4 vesFine = microVesicleLayer(pVes2, uTime * 1.2, 47.9, 0.48, 0.08, 0.20, Lkey, Vw);
+        float innerMask = smoothstep(0.06, 0.30, ndv);
+        lit = lit * (1.0 - vesDeep.a * 0.48 * innerMask) + vesDeep.rgb * (0.72 * innerMask);
+        lit = lit * (1.0 - vesFine.a * 0.55 * innerMask) + vesFine.rgb * (0.88 * innerMask);
 
         float edgeMask = smoothstep(0.01, 0.14, ndv);
         float alpha = uOpacity * edgeMask * uCrystallize;
-        gl_FragColor = vec4(lit, clamp(alpha, 0.0, 0.93));
+        gl_FragColor = vec4(lit, clamp(alpha, 0.0, 0.94));
       }
     `,
   });
@@ -1013,12 +1163,13 @@ function createDICOrganelleMaterial({
         evalEvolveBounce(vWorldPos, normalize(vWorldNormal), normalize(vViewDirW), uBase * vInstCol, 0.25, 0.95, bDiff, bSpec);
 
         if (uIsVacuole > 0.5) {
-          float rim = smoothstep(0.58, 0.10, ndv);
-          vec3 col = mix(vec3(0.22, 0.34, 0.30), vec3(0.76, 0.90, 0.84), smoothstep(0.25, -0.45, dic));
-          vec3 edgeCol = mix(vec3(0.82, 0.96, 0.88), uBecke, smoothstep(-0.35, 0.45, dic));
-          col = mix(col, edgeCol, rim * 0.78) * vInstCol + bDiff * 0.45 + bSpec * 0.85;
-          float a = mix(0.18, 0.72, rim) * uAlpha;
-          gl_FragColor = vec4(col, clamp(a, 0.0, 0.78));
+          float rim = smoothstep(0.56, 0.08, ndv);
+          vec3 glassCore = mix(vec3(0.018, 0.075, 0.068), vec3(0.08, 0.26, 0.22), smoothstep(0.25, -0.45, dic));
+          vec3 edgeCol = mix(vec3(0.36, 0.84, 0.72), uBecke, smoothstep(-0.35, 0.45, dic));
+          float spec = pow(max(dot(N, normalize(vec3(uDicDir * 0.7, 0.72))), 0.0), 42.0) * 0.65;
+          vec3 col = mix(glassCore, edgeCol, rim * 0.76) * vInstCol + bDiff * 0.48 + bSpec * 0.90 + vec3(0.82, 0.98, 0.92) * spec;
+          float a = mix(0.14, 0.66, rim) * uAlpha;
+          gl_FragColor = vec4(col, clamp(a, 0.0, 0.74));
           return;
         }
 
@@ -1256,9 +1407,9 @@ function createRoughERGroup(erTex) {
   group.userData.bioKind = "er";
   const tiers = [];
   const tierSpecs = [
-    { size: 2.86, rot: 0.0, z: -0.06, opacity: 0.88 },
-    { size: 3.38, rot: 0.72, z: -0.10, opacity: 0.74 },
-    { size: 3.84, rot: -0.58, z: -0.14, opacity: 0.64 },
+    { size: 2.86, rot: 0.0, z: -0.06, opacity: 0.78 },
+    { size: 3.38, rot: 0.72, z: -0.10, opacity: 0.64 },
+    { size: 3.84, rot: -0.58, z: -0.14, opacity: 0.52 },
   ];
   for (let i = 0; i < tierSpecs.length; i++) {
     const sp = tierSpecs[i];
@@ -1268,11 +1419,11 @@ function createRoughERGroup(erTex) {
       pulseAmp: 0.006,
       radialUnfurl: true,
       innerHole: 0.34,
-      tint: 0xd8eadf,
-      emissiveTint: 0x5ab294,
-      emissiveGain: 0.09,
-      rimColor: 0x8be0c8,
-      rimStrength: 0.24,
+      tint: 0x9cd2be,
+      emissiveTint: 0x42b494,
+      emissiveGain: 0.10,
+      rimColor: 0x7ce6cc,
+      rimStrength: 0.28,
     });
     mat.uniforms.uUnfurl.value = 0.0;
     const mesh = new THREE.Mesh(buildOrganicReliefGeo(sp.size, sp.size, 14, 0.06), mat);
@@ -1823,9 +1974,8 @@ class OozeMicroscope3D {
       return tx;
     };
 
-    // Load photogrammetry cellular organelle textures
-    this.cytoTex = loadTex("evolve/assets/bio/cytoplasm_optical_tex.webp", true);
-    this.coacPhotoTex = loadTex("evolve/assets/bio/coacervate_sample_dic.webp", false);
+    // Load photogrammetry cellular organelle textures (cytoplasm & coacervate are 100% procedural infinite-resolution!)
+    this.cytoTex = null;
     this.mitoTex = loadTex("evolve/assets/bio/mito_dic.webp", false);
     this.nucleusTex = loadTex("evolve/assets/bio/nucleus_dic.webp", false);
     this.erTex = loadTex("evolve/assets/bio/er_dic.webp", false);
@@ -2092,13 +2242,12 @@ class OozeMicroscope3D {
     this.cellSlideShadow.visible = false;
     this.worldGroup.add(this.cellSlideShadow);
 
-    // 4. STAGE-1 FOCAL SUBJECT (0 RNA -> smooth crystallization into Membrane x1): Darkfield-Lit Coacervate!
+    // 4. STAGE-1 FOCAL SUBJECT (0 RNA -> smooth crystallization into Membrane x1): Infinite-Res Procedural Colloidal Coacervate!
     this.coacPhotoMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: {
         ...BOUNCE_UNIFORMS,
-        tCoac: { value: this.coacPhotoTex },
         uTime: { value: 0 },
         uPulse: { value: 0 },
         uFade: { value: 1.0 },
@@ -2147,43 +2296,115 @@ class OozeMicroscope3D {
       `,
       fragmentShader: `
         ${EVOLVE_BOUNCE_GLSL}
-        uniform sampler2D tCoac;
+        uniform float uTime;
         uniform float uFade;
         uniform float uWarnFlash;
         varying vec2 vUv;
         varying vec3 vWorldPos;
         varying vec3 vViewDirW;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+        vec2 hash22(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.xx + p3.yz) * p3.zy);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        float fbmCoac(vec2 p) {
+          const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          p = mat2(0.798, -0.602, 0.602, 0.798) * p;
+          float v = 0.0;
+          v += 0.50 * vnoise(p); p = rot * p * 2.08 + vec2(2.7, -4.1);
+          v += 0.27 * vnoise(p); p = rot * p * 2.11 + vec2(-3.4, 2.2);
+          v += 0.14 * vnoise(p); p = rot * p * 2.09 + vec2(5.1, 1.6);
+          v += 0.09 * vnoise(p);
+          return v;
+        }
+
         void main() {
-          vec3 tex = texture2D(tCoac, vUv).rgb;
           vec2 c = (vUv - 0.5) * 2.0;
-          // Exact orientation matching the coacervate plate's major/minor axes (-0.72 rad = 41 deg NE-SW tilt!)
           float ca = cos(-0.72), sa = sin(-0.72);
           vec2 cr = vec2(c.x * ca - c.y * sa, c.x * sa + c.y * ca);
           float ellR = length(cr * vec2(2.04, 2.38));
-          // Exact oval silhouette mask (eliminates any beige plate background bleed!)
-          float alpha = smoothstep(1.02, 0.92, ellR) * uFade;
+          float fwEdge = max(fwidth(ellR), 0.012);
+          float alpha = smoothstep(1.0 + fwEdge * 2.0, 0.94 - fwEdge, ellR) * uFade;
           if (alpha < 0.008) discard;
 
-          vec2 nXY = cr * 1.75;
-          float nZ = sqrt(max(0.08, 1.0 - dot(nXY, nXY)));
+          vec2 nXY = clamp(cr * 1.75, vec2(-0.96), vec2(0.96));
+          float nZ = sqrt(max(0.08, 1.0 - min(0.94, dot(nXY, nXY))));
           vec3 N = normalize(vec3(nXY, nZ));
           vec3 V = normalize(vViewDirW);
-          float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
+          vec3 Lkey = normalize(vec3(-0.56, 0.58, 0.59));
+          float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4);
 
-          // Rich darkfield backlit translucent gel tone (calibrated for AgX — crisp granules, zero white blowout!)
-          vec3 body = clamp((tex - 0.34) * 1.48 + 0.28, 0.02, 1.0) * vec3(0.46, 0.58, 0.48);
-          float edgeBowl = smoothstep(1.00, 0.56, ellR);
-          body *= mix(0.42, 1.04, edgeBowl);
-          float rimLine = exp(-pow((ellR - 0.94) / 0.055, 2.0));
+          // Infinite-resolution living colloidal hydrogel interior
+          vec2 wp = vWorldPos.xy;
+          float gelN = fbmCoac(wp * 1.55 + vec2(uTime * 0.04, -uTime * 0.03));
+          float fineN = fbmCoac(wp * 4.4 - vec2(uTime * 0.03, uTime * 0.04));
+          vec3 deepGel = vec3(0.018, 0.072, 0.064);
+          vec3 midGel  = vec3(0.064, 0.188, 0.142);
+          vec3 coreGel = vec3(0.125, 0.275, 0.188);
+          float edgeBowl = smoothstep(1.00, 0.45, ellR);
+          vec3 body = mix(deepGel, midGel, 0.30 + 0.70 * gelN);
+          body = mix(body, coreGel, smoothstep(0.38, 0.84, fineN * gelN) * edgeBowl * 0.65);
+          body *= mix(0.45, 1.06, edgeBowl);
+
+          // Analytical 3D suspended coacervate micro-droplets inside the hydrogel (continuous fwidth, zero grid seams!)
+          vec2 gp1 = mat2(0.84, -0.54, 0.54, 0.84) * (wp * 3.6 + V.xy * 0.10);
+          vec2 gp2 = mat2(0.51, 0.86, -0.86, 0.51) * (wp * 6.8 - V.xy * 0.05);
+          for (int layer = 0; layer < 2; layer++) {
+            vec2 gp = layer == 0 ? gp1 : gp2;
+            float fw = max(max(fwidth(gp.x), fwidth(gp.y)) * 1.15, 0.003);
+            vec2 cell = floor(gp);
+            vec2 gf = fract(gp);
+            float seedL = layer == 0 ? 5.1 : 31.7;
+            if (hash21(cell * 1.73 + seedL) > 0.44) {
+              vec2 rnd = hash22(cell + seedL * 2.3);
+              vec2 cen = mix(vec2(0.31), vec2(0.69), rnd)
+                       + 0.045 * vec2(sin(uTime * 0.7 + rnd.x * 6.28), cos(uTime * 0.6 + rnd.y * 6.28));
+              vec2 d = gf - cen;
+              float rad = mix(0.08, 0.20, hash21(cell * 3.19 + seedL));
+              float dl = length(d);
+              if (dl < rad + fw * 1.5) {
+                float m = smoothstep(rad + fw, max(0.0, rad - fw), dl) * edgeBowl;
+                vec2 sn = d / max(rad, 1e-4);
+                float sz = sqrt(max(0.04, 1.0 - min(0.96, dot(sn, sn))));
+                vec3 Ns = normalize(vec3(sn, sz));
+                float ndl = max(dot(Ns, Lkey), 0.0);
+                float sp = pow(max(dot(Ns, normalize(Lkey + V)), 0.0), 34.0);
+                vec3 dCol = mix(vec3(0.08, 0.28, 0.22), vec3(0.38, 0.34, 0.10), step(0.76, rnd.y)) * (0.40 + 0.90 * ndl)
+                          + vec3(0.95, 1.0, 0.88) * sp * 0.65;
+                body = mix(body, dCol, m * (layer == 0 ? 0.66 : 0.52));
+              }
+            }
+          }
+
+          float rimLine = exp(-pow((ellR - 0.94) / 0.052, 2.0));
+          float domeSpec = pow(max(dot(N, normalize(Lkey + V)), 0.0), 40.0) * 0.32;
 
           vec3 bDiff;
           vec3 bSpec;
-          evalEvolveBounce(vWorldPos, N, V, body, 0.24, 0.95, bDiff, bSpec);
+          evalEvolveBounce(vWorldPos, N, V, body, 0.22, 1.05, bDiff, bSpec);
 
-          vec3 col = body * 0.86 + bDiff * 0.55 + bSpec * 0.90
-                   + vec3(0.34, 0.78, 0.66) * (rimLine * 0.52 + rim * 0.24);
+          vec3 col = body * (0.78 + 0.42 * max(dot(N, Lkey), 0.0))
+                   + bDiff * 0.65 + bSpec * 0.95
+                   + vec3(0.78, 0.98, 0.88) * domeSpec
+                   + vec3(0.30, 0.82, 0.68) * (rimLine * 0.56 + rim * 0.28);
           col = mix(col, vec3(1.05, 0.64, 0.20), uWarnFlash * edgeBowl * 0.35);
-          gl_FragColor = vec4(col, alpha * 0.94);
+          gl_FragColor = vec4(col, alpha * 0.92);
         }
       `,
     });
@@ -2232,21 +2453,104 @@ class OozeMicroscope3D {
     this.cytoskeletonGroup = createCytoskeletonGroup();
 
     this.cytoVacuoles = new THREE.Group();
-    const vacMat = createDICOrganelleMaterial({ isVacuole: true, beckeColor: new THREE.Color(0x162822), alpha: 0.82 });
+    const vacMat = createDICOrganelleMaterial({ isVacuole: true, beckeColor: new THREE.Color(0x0c221d), alpha: 0.78 });
     const vacSpecs = [
       [-0.44, 0.40, 0.13], [0.49, 0.31, 0.10], [-0.54, -0.28, 0.11],
       [0.39, -0.46, 0.12], [-0.16, -0.58, 0.09],
     ];
     for (const [vx, vy, vr] of vacSpecs) {
-      const vm = new THREE.Mesh(new THREE.IcosahedronGeometry(vr, 3), vacMat);
+      const vm = new THREE.Mesh(new THREE.SphereGeometry(vr, 28, 20), vacMat);
       vm.position.set(vx, vy, -0.24);
       vm.scale.set(1.06, 0.95, 0.55);
       vm.renderOrder = 2;
       this.cytoVacuoles.add(vm);
     }
 
+    // Real 3D suspended intracellular ribosomes & micro-vesicles (GPU-animated viscous drift + true 3D parallax at 360% zoom!)
+    const CYTO_DUST = 160;
+    const dustGeo = new THREE.SphereGeometry(0.010, 10, 8);
+    const dustSeed = new Float32Array(CYTO_DUST * 4);
+    for (let i = 0; i < CYTO_DUST; i++) {
+      const a = hash1(i * 13.7 + 1.1) * Math.PI * 2;
+      const rad = Math.sqrt(hash1(i * 23.3 + 2.7)) * 0.84;
+      dustSeed[i * 4 + 0] = Math.cos(a) * rad * 0.96;
+      dustSeed[i * 4 + 1] = Math.sin(a) * rad * 0.88;
+      dustSeed[i * 4 + 2] = (hash1(i * 31.1 + 3.9) - 0.5) * 0.44;
+      dustSeed[i * 4 + 3] = hash1(i * 41.9 + 7.3);
+    }
+    dustGeo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(dustSeed, 4));
+    this.cytoDustMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        ...BOUNCE_UNIFORMS,
+        uTime: { value: 0 },
+        uCrystallize: { value: 1.0 },
+      },
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDirW;
+        varying float vKind;
+        varying float vDepth;
+        void main() {
+          float ph = aSeed.w * 6.28318;
+          float ang = uTime * (0.045 + aSeed.w * 0.035) * (mod(aSeed.w * 100.0, 2.0) > 1.0 ? 1.0 : -1.0);
+          float cs = cos(ang), sn = sin(ang);
+          vec2 orb = vec2(aSeed.x * cs - aSeed.y * sn, aSeed.x * sn + aSeed.y * cs);
+          vec3 center = vec3(
+            orb.x + sin(uTime * 1.4 + ph) * 0.012,
+            orb.y + cos(uTime * 1.2 - ph) * 0.012,
+            aSeed.z + sin(uTime * 0.9 + ph * 1.7) * 0.018
+          );
+          float sc = 0.55 + aSeed.w * 1.15;
+          vec3 p = position * sc + center;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDirW = normalize(cameraPosition - wp.xyz);
+          vKind = aSeed.w;
+          vDepth = clamp((aSeed.z + 0.25) / 0.50, 0.0, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        ${EVOLVE_BOUNCE_GLSL}
+        uniform float uCrystallize;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDirW;
+        varying float vKind;
+        varying float vDepth;
+        void main() {
+          vec3 N = normalize(vWorldNormal);
+          vec3 V = normalize(vViewDirW);
+          vec3 L = normalize(vec3(-0.56, 0.58, 0.59));
+          float ndl = max(dot(N, L), 0.0);
+          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float spec = pow(max(dot(N, normalize(L + V)), 0.0), 36.0);
+          float rim = pow(1.0 - ndv, 2.2);
+          vec3 base = vKind > 0.78
+            ? vec3(0.46, 0.34, 0.09)
+            : mix(vec3(0.06, 0.30, 0.22), vec3(0.14, 0.44, 0.34), vKind);
+          vec3 bDiff;
+          vec3 bSpec;
+          evalEvolveBounce(vWorldPos, N, V, base, 0.20, 0.85, bDiff, bSpec);
+          vec3 col = base * (0.34 + 0.90 * ndl) + bDiff * 0.55 + vec3(0.92, 1.0, 0.90) * spec * 0.85 + base * rim * 0.70;
+          col = mix(vec3(0.016, 0.068, 0.056), col, 0.45 + 0.55 * vDepth);
+          float a = (0.42 + 0.44 * vDepth) * uCrystallize;
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+    });
+    this.cytoDustMesh = new THREE.InstancedMesh(dustGeo, this.cytoDustMat, CYTO_DUST);
+    this.cytoDustMesh.frustumCulled = false;
+    this.cytoDustMesh.renderOrder = 4;
+
     this.membraneGroup = new THREE.Group();
-    this.membraneGroup.add(this.memInnerMesh, this.cytoVacuoles, this.cytoskeletonGroup, this.memOuterMesh);
+    this.membraneGroup.add(this.memInnerMesh, this.cytoVacuoles, this.cytoskeletonGroup, this.cytoDustMesh, this.memOuterMesh);
     this.membraneGroup.visible = false;
     this.cellGroup.add(this.membraneGroup);
 
@@ -2328,7 +2632,7 @@ class OozeMicroscope3D {
           float d = length(p);
           if (d > 1.0) discard;
           float a = smoothstep(1.0, 0.15, d);
-          gl_FragColor = vec4(0.010, 0.026, 0.022, a * a * 0.34);
+          gl_FragColor = vec4(0.004, 0.020, 0.018, a * a * 0.42);
         }
       `,
     });
@@ -4390,6 +4694,10 @@ class OozeMicroscope3D {
     updateMemUniforms(this.memOuterMat);
     updateMemUniforms(this.memInnerMat);
     updateMemUniforms(this.coacPhotoMat);
+    if (this.cytoDustMat) {
+      this.cytoDustMat.uniforms.uTime.value = this.t;
+      this.cytoDustMat.uniforms.uCrystallize.value = this.memCrystallize;
+    }
 
     // Animate inward phospholipid fusion vesicles during Membrane upgrades!
     let fvIdx = 0;
