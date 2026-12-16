@@ -174,35 +174,31 @@ export class OpticalMicroscopePipeline {
           }
 
           void main() {
-            ivec2 dim = textureSize(tDepth, 0);
-            vec2 invDim = 1.0 / vec2(dim);
-            ivec2 p = ivec2(vUv * vec2(dim));
-            float d = readDepth(p, dim);
+            float d = texture2D(tDepth, vUv).r;
             if (d >= 0.9999) {
               gl_FragColor = vec4(1.0);
               return;
             }
             vec3 centre = posFromDepth(vUv, d);
-            vec3 tx = tangentAt(p, ivec2(1, 0), centre, d, dim, invDim);
-            vec3 ty = tangentAt(p, ivec2(0, 1), centre, d, dim, invDim);
-            vec3 nCross = cross(tx, ty);
+            // Ultra-fast derivative normal reconstruction (eliminates 10 depth fetches per pixel!)
+            vec3 nCross = cross(dFdx(centre), dFdy(centre));
             vec3 N = dot(nCross, nCross) > 1e-12 ? normalize(nCross) : vec3(0.0, 0.0, 1.0);
 
             // Project world AO radius into screen UV footprint
             float viewDist = max(1.0, -centre.z);
             float focal = uProj[1][1];
             float uvRad = clamp((uRadius * focal) / (viewDist * 2.0), 0.004, 0.065);
-            float aspect = float(dim.x) / max(1.0, float(dim.y));
+            float aspect = uTexel.y / max(1e-6, uTexel.x);
 
             float rot = ign(gl_FragCoord.xy) * 6.2831853;
             float occ = 0.0;
             float totalW = 0.0;
 
-            for (int i = 0; i < 8; i++) {
-              float a = rot + float(i) * 0.78539816;
+            for (int i = 0; i < 4; i++) {
+              float a = rot + float(i) * 1.5707963;
               vec2 dir = vec2(cos(a) / aspect, sin(a));
               for (int stepIdx = 1; stepIdx <= 2; stepIdx++) {
-                float frac = (float(stepIdx) - 0.35 + 0.3 * fract(rot * 1.7 + float(i) * 0.31)) * 0.5;
+                float frac = (float(stepIdx) - 0.35 + 0.3 * fract(rot * 1.7 + float(i) * 0.37)) * 0.5;
                 vec2 sUv = vUv + dir * (uvRad * frac);
                 if (sUv.x < 0.0 || sUv.x > 1.0 || sUv.y < 0.0 || sUv.y > 1.0) continue;
                 float sd = texture2D(tDepth, sUv).r;
@@ -243,12 +239,12 @@ export class OpticalMicroscopePipeline {
           varying vec2 vUv;
           void main() {
             float cD = texture2D(tDepth, vUv).r;
-            float sum = texture2D(tAo, vUv).r * 0.28;
-            float wSum = 0.28;
-            const float wts[3] = float[3](0.22, 0.10, 0.04);
-            for (int i = 1; i <= 3; i++) {
+            float sum = texture2D(tAo, vUv).r * 0.30;
+            float wSum = 0.30;
+            const float wts[2] = float[2](0.24, 0.11);
+            for (int i = 1; i <= 2; i++) {
               float wBase = wts[i - 1];
-              vec2 off = uStep * float(i) * 1.35;
+              vec2 off = uStep * float(i) * 1.45;
               float dP = texture2D(tDepth, vUv + off).r;
               float dM = texture2D(tDepth, vUv - off).r;
               float wP = wBase * exp(-abs(dP - cD) * 420.0);
@@ -419,11 +415,7 @@ export class OpticalMicroscopePipeline {
           }
 
           float fbmMist(vec2 p) {
-            float v = 0.0;
-            v += 0.55 * vnoise(p);
-            v += 0.30 * vnoise(p * 2.07 + vec2(7.3, -4.1));
-            v += 0.15 * vnoise(p * 4.13 + vec2(-3.2, 9.5));
-            return v;
+            return 0.65 * vnoise(p) + 0.35 * vnoise(p * 2.13 + vec2(7.3, -4.1));
           }
 
           vec3 finiteRgb(vec3 c) {
@@ -448,12 +440,16 @@ export class OpticalMicroscopePipeline {
             float r2 = dot(centered, centered);
             float radial = length(centered * vec2(1.12, 1.0));
 
-            // Subtle optical periphery chromatic dispersion
-            vec2 ca = centered * (r2 * 0.0020);
+            // Subtle optical periphery chromatic dispersion (skip extra taps in sharp center!)
             vec3 col;
-            col.r = texture2D(tScene, vUv + ca).r;
-            col.g = texture2D(tScene, vUv).g;
-            col.b = texture2D(tScene, vUv - ca).b;
+            if (r2 > 0.035) {
+              vec2 ca = centered * (r2 * 0.0020);
+              col.r = texture2D(tScene, vUv + ca).r;
+              col.g = texture2D(tScene, vUv).g;
+              col.b = texture2D(tScene, vUv - ca).b;
+            } else {
+              col = texture2D(tScene, vUv).rgb;
+            }
             col = finiteRgb(col);
 
             // Screen-space horizon ambient occlusion
@@ -476,23 +472,25 @@ export class OpticalMicroscopePipeline {
             // Silky HDR Bloom (hydrothermal embers, glowing B-DNA / RNA cores, ATP cristae, Fresnel rims!)
             col += finiteRgb(texture2D(tBloom, vUv).rgb) * uBloomStrength;
 
-            // Organic volumetric atmospheric side-fog & mist framing the microscope viewport (Coastline coastal-air aura!)
-            float zoomFogAtten = mix(1.0, 0.30, smoothstep(1.35, 3.0, uZoom));
-            vec2 mistUv1 = aspectCentered * 1.35 + vec2(uTime * 0.024, -uTime * 0.015);
-            vec2 mistUv2 = aspectCentered * 2.30 + vec2(-uTime * 0.018, uTime * 0.020);
-            float mistN = fbmMist(mistUv1) * 0.64 + fbmMist(mistUv2) * 0.36;
+            // Organic volumetric atmospheric side-fog & mist framing the microscope viewport (early-skip center!)
             float horizSide = smoothstep(0.28, 0.56, abs(centered.x));
             float radialSide = smoothstep(0.24, 0.74, radial);
             float sideMask = clamp(radialSide * 0.82 + horizSide * 0.45, 0.0, 1.0);
-            float sideFog = sideMask * (0.48 + 0.52 * mistN) * 0.74 * zoomFogAtten;
-            vec3 fogBase = vec3(0.008, 0.022, 0.032);
-            vec3 fogMistTint = vec3(0.036, 0.092, 0.098);
-            vec3 sideFogCol = mix(fogBase, fogMistTint, pow(mistN, 1.15) * 0.86);
-            col = mix(col, sideFogCol, clamp(sideFog, 0.0, 0.82));
+            if (sideMask > 0.004) {
+              float zoomFogAtten = mix(1.0, 0.30, smoothstep(1.35, 3.0, uZoom));
+              vec2 mistUv1 = aspectCentered * 1.35 + vec2(uTime * 0.024, -uTime * 0.015);
+              vec2 mistUv2 = aspectCentered * 2.25 + vec2(-uTime * 0.018, uTime * 0.020);
+              float mistN = fbmMist(mistUv1) * 0.68 + vnoise(mistUv2) * 0.32;
+              float sideFog = sideMask * (0.48 + 0.52 * mistN) * 0.74 * zoomFogAtten;
+              vec3 fogBase = vec3(0.008, 0.022, 0.032);
+              vec3 fogMistTint = vec3(0.036, 0.092, 0.098);
+              vec3 sideFogCol = mix(fogBase, fogMistTint, pow(mistN, 1.15) * 0.86);
+              col = mix(col, sideFogCol, clamp(sideFog, 0.0, 0.82));
 
-            // Subtle atmospheric aura lift from drifting illuminated mist wisps along the outer flanks
-            float wispAura = horizSide * smoothstep(0.46, 0.86, mistN) * 0.055 * zoomFogAtten;
-            col += vec3(0.14, 0.46, 0.44) * wispAura;
+              // Subtle atmospheric aura lift from drifting illuminated mist wisps along the outer flanks
+              float wispAura = horizSide * smoothstep(0.46, 0.86, mistN) * 0.055 * zoomFogAtten;
+              col += vec3(0.14, 0.46, 0.44) * wispAura;
+            }
 
             // Gentle optical condenser illumination falloff & corner vignette (keeps center luminous!)
             float vig = smoothstep(0.94, 0.22, radial);
@@ -540,7 +538,8 @@ export class OpticalMicroscopePipeline {
     this.mips = [];
 
     const gl = this.renderer.getContext();
-    const maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+    const targetSamples = pw * ph > 2100000 ? 2 : 4;
+    const maxSamples = Math.min(targetSamples, gl.getParameter(gl.MAX_SAMPLES) || 0);
 
     this.depthTex = new THREE.DepthTexture(pw, ph, THREE.UnsignedIntType);
     this.depthTex.minFilter = THREE.NearestFilter;
@@ -557,9 +556,10 @@ export class OpticalMicroscopePipeline {
       resolveStencilBuffer: false,
     });
 
-    // Half-resolution AO targets
-    const aw = Math.max(2, Math.floor(pw / 2));
-    const ah = Math.max(2, Math.floor(ph / 2));
+    // Smart-resolution AO targets (quarter-res on HiDPI / third-res on 1x -> 4x faster, silky after bilateral blur!)
+    const aoDiv = pw > 1600 ? 4 : 3;
+    const aw = Math.max(2, Math.floor(pw / aoDiv));
+    const ah = Math.max(2, Math.floor(ph / aoDiv));
     const aoOpts = {
       type: THREE.UnsignedByteType,
       minFilter: THREE.LinearFilter,

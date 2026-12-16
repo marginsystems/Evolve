@@ -15,6 +15,7 @@ import {
   createSculptedBiopolymerMaterial,
 } from "./molecular-geo.js";
 import { OpticalMicroscopePipeline } from "./optical-post.js";
+import { BenthicTwistsController } from "./owa-twists.js";
 
 /* ==========================================================================
    EVOLVE — ACT 1 AAA DARKFIELD-DIC OPTICAL MICROSCOPY & BOUNCE-LIGHT ENGINE (v2.7.0)
@@ -58,6 +59,8 @@ const BIO_NOTES = {
   membrane: "PHOSPHOLIPID BILAYER · Click to inspect · Selective refractive double lipid membrane",
   nutrient: "LIPID NUTRIENT DROPLET · Click to engulf (+1 RNA via endocytosis)",
   cluster: "LIPID MICELLE CLUSTER · Click for double endocytosis (+2 RNA burst!)",
+  phage: "BACTERIOPHAGE · Click to lyse (+2 DNA) before it siphons RNA from your membrane!",
+  plasmid: "ANCIENT PLASMID · Click to absorb & draft a permanent Adaptive Genetic Mutation!",
 };
 
 const ACTION_BIO_REASONS = {
@@ -932,14 +935,22 @@ function createDICCytoplasmMaterial(_unusedCytoTex, opacityScale = 0.94, tintHex
           u.y
         );
       }
-      float fbmCyto(vec2 p) {
+      float fbmCyto2(vec2 p) {
         const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
         p = mat2(0.798, -0.602, 0.602, 0.798) * p;
-        float v = 0.0;
-        v += 0.50 * vnoise(p); p = rot * p * 2.09 + vec2(3.7, -5.1);
-        v += 0.27 * vnoise(p); p = rot * p * 2.11 + vec2(-4.2, 2.9);
-        v += 0.14 * vnoise(p); p = rot * p * 2.07 + vec2(6.4, 1.8);
-        v += 0.09 * vnoise(p);
+        float v = 0.64 * vnoise(p);
+        p = rot * p * 2.09 + vec2(3.7, -5.1);
+        v += 0.36 * vnoise(p);
+        return v;
+      }
+      float fbmCyto3(vec2 p) {
+        const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+        p = mat2(0.798, -0.602, 0.602, 0.798) * p;
+        float v = 0.54 * vnoise(p);
+        p = rot * p * 2.09 + vec2(3.7, -5.1);
+        v += 0.30 * vnoise(p);
+        p = rot * p * 2.11 + vec2(-4.2, 2.9);
+        v += 0.16 * vnoise(p);
         return v;
       }
 
@@ -1025,17 +1036,17 @@ function createDICCytoplasmMaterial(_unusedCytoTex, opacityScale = 0.94, tintHex
         vec2 pVes1 = mat2(0.86, -0.51, 0.51, 0.86) * (wp * 3.25 + swirl * 1.3 + Vw.xy * 0.12);
         vec2 pVes2 = mat2(0.54, 0.84, -0.84, 0.54) * (wp * 7.60 - swirl * 0.9 + Vw.xy * 0.05);
 
-        // Mid-layer domain-warped volumetric protoplasm & liquid micro-normals
-        vec2 q = vec2(fbmCyto(pMid * 0.75 + vec2(1.4, -2.3)), fbmCyto(pMid * 0.75 + vec2(-3.1, 4.7))) - 0.5;
+        // Mid-layer domain-warped volumetric protoplasm & fast analytical liquid micro-normals
+        vec2 q = vec2(fbmCyto2(pMid * 0.75 + vec2(1.4, -2.3)), fbmCyto2(pMid * 0.75 + vec2(-3.1, 4.7))) - 0.5;
         vec2 mp = pMid + q * 0.85;
-        float hC = fbmCyto(mp * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
-        float hX = fbmCyto((mp + vec2(0.05, 0.0)) * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
-        float hY = fbmCyto((mp + vec2(0.0, 0.05)) * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
-        vec3 liquidN = normalize(normalize(vWorldNormal) + vec3((hC - hX) * 1.45, (hC - hY) * 1.45, 0.0));
+        float hC = fbmCyto3(mp * 1.25 + vec2(uTime * 0.025, -uTime * 0.018));
+        float fwM = max(abs(dFdx(mp.x)) + abs(dFdy(mp.y)), 0.0025);
+        vec2 dH = clamp(vec2(dFdx(hC), dFdy(hC)) / fwM, vec2(-2.4), vec2(2.4));
+        vec3 liquidN = normalize(normalize(vWorldNormal) + vec3(-dH.x * 0.12, -dH.y * 0.12, 0.0));
 
         // Refracted intracellular condenser caustic shimmer (harmonizes with ocean caustics outside!)
-        float caustA = abs(fbmCyto(mp * 1.6 + vec2(uTime * 0.055, -uTime * 0.04)) * 2.0 - 1.0);
-        float caustB = abs(fbmCyto(mp * 2.15 + vec2(-uTime * 0.045, uTime * 0.05) + 3.4) * 2.0 - 1.0);
+        float caustA = abs(fbmCyto2(mp * 1.6 + vec2(uTime * 0.055, -uTime * 0.04)) * 2.0 - 1.0);
+        float caustB = abs(vnoise(mp * 2.35 + vec2(-uTime * 0.045, uTime * 0.05) + 3.4) * 2.0 - 1.0);
         float innerCaustic = pow(clamp(1.0 - min(caustA, caustB), 0.0, 1.0), 4.6);
 
         // Cohesive deep translucent living jade-emerald cytosol (never muddy flat oatmeal!)
@@ -1051,10 +1062,10 @@ function createDICCytoplasmMaterial(_unusedCytoTex, opacityScale = 0.94, tintHex
         float ectoplasm = smoothstep(0.42, 0.08, ndv);
         gelCol = mix(gelCol, vec3(0.042, 0.175, 0.158), ectoplasm * 0.58);
 
-        // Layer 1: Deep translucent cytoskeletal actin / microtubule lattice (single fast Voronoi + fine ridged filament sheen!)
+        // Layer 1: Deep translucent cytoskeletal actin / microtubule lattice (Voronoi + derived ridged filament sheen!)
         float web1 = actinWeb(pDeep + q * 0.65, uTime);
-        float fineFib = pow(clamp(1.0 - abs(fbmCyto(pDeep * 3.1 + q * 0.8) * 2.0 - 1.0), 0.0, 1.0), 5.5);
-        vec3 actinCol = vec3(0.08, 0.28, 0.22) * (web1 * 0.58 + fineFib * 0.42) * (0.35 + 0.65 * innerBowl);
+        float fineFib = pow(clamp(1.0 - abs((hC * 0.65 + caustB * 0.35) * 2.0 - 1.0), 0.0, 1.0), 5.0);
+        vec3 actinCol = vec3(0.08, 0.28, 0.22) * (web1 * 0.62 + fineFib * 0.38) * (0.35 + 0.65 * innerBowl);
 
         // Oblique darkfield illumination + cortical cavity AO + wet liquid specular
         float corticalAo = mix(0.42, 1.04, smoothstep(0.05, 0.54, ndv));
@@ -1719,16 +1730,50 @@ class OozeMicroscope3D {
     this.raycaster = new THREE.Raycaster();
     this.dummy = new THREE.Object3D();
 
+    // Zero-allocation hot-loop scratch objects & spatial-grid bucket pool
+    this._colCopii = new THREE.Color(0xf6f8ee);
+    this._colRnaBud = new THREE.Color(0x9bc48e);
+    this._colNucImp = new THREE.Color(0x88b878);
+    this._colAtp = new THREE.Color(0xead278);
+    this._colGold = new THREE.Color(0xdcb45c);
+    this._colSage = new THREE.Color(0xa6cc8c);
+    this._tmpV1 = new THREE.Vector3();
+    this._tmpV2 = new THREE.Vector3();
+    this._tmpV3 = new THREE.Vector3();
+    this._bodiesScratch = [];
+    this._allOrgsScratch = [];
+    this._collidersScratch = [];
+    this._activeNutScratch = [];
+    this._ventPulsesScratch = [0, 0, 0, 0];
+    this._gridPool = [];
+    this._gridPoolIdx = 0;
+    this._domCache = new WeakMap();
+    this._canvasRect = { left: 0, top: 40, width: window.innerWidth, height: Math.max(240, window.innerHeight - 40) };
+    this._effectiveDpr = Math.min(window.devicePixelRatio || 1, 1.35);
+
     this.buildStageShell();
     this.initThree();
     this.initMolecularPools();
     this.initHydrothermalNutrients();
+    this.twists = new BenthicTwistsController(this);
     this.syncWorld(true);
     this.bindEvents();
     this.resize();
     this.updateLayoutMode();
 
     this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+  }
+
+  isMutationModalOpen() {
+    return Boolean(this.twists?.modalOpen);
+  }
+
+  closeMutationModal() {
+    this.twists?.closeMutationModal();
+  }
+
+  onEvoFinalAdvance(pct) {
+    this.twists?.onEvoFinalAdvance(pct);
   }
 
   getAvailableNutrientCount() {
@@ -1925,8 +1970,8 @@ class OozeMicroscope3D {
   }
 
   positionBioCallout(c) {
-    const rect = this.canvas.getBoundingClientRect();
-    const v = c.pos.clone().project(this.camera);
+    const rect = this._canvasRect;
+    const v = this._tmpV1.copy(c.pos).project(this.camera);
     const sx = rect.left + (v.x * 0.5 + 0.5) * rect.width;
     const sy = rect.top + (-v.y * 0.5 + 0.5) * rect.height - 22 - c.t * 18;
     const clampedX = clamp(sx, 230, Math.max(230, window.innerWidth - 180));
@@ -1944,7 +1989,8 @@ class OozeMicroscope3D {
       alpha: false,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this._effectiveDpr = Math.min(window.devicePixelRatio || 1, 1.35);
+    this.renderer.setPixelRatio(this._effectiveDpr);
     this.renderer.toneMapping = THREE.NoToneMapping;
 
     this.bloomPipeline = new OpticalMicroscopePipeline(this.renderer);
@@ -2041,47 +2087,53 @@ class OozeMicroscope3D {
             u.y
           );
         }
-        float fbm(vec2 p) {
-          // Domain-rotated multi-octave FBM (Inigo Quilez rotation per octave: zero orthogonal banding!)
+        float fbm2(vec2 p) {
           const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
           p = mat2(0.798, -0.602, 0.602, 0.798) * p;
-          float v = 0.0;
-          v += 0.50 * vnoise(p); p = rot * p * 2.07 + vec2(5.2, -3.7);
-          v += 0.27 * vnoise(p); p = rot * p * 2.11 + vec2(-2.9, 6.4);
-          v += 0.14 * vnoise(p); p = rot * p * 2.09 + vec2(8.1, 1.3);
-          v += 0.09 * vnoise(p);
+          float v = 0.64 * vnoise(p);
+          p = rot * p * 2.07 + vec2(5.2, -3.7);
+          v += 0.36 * vnoise(p);
+          return v;
+        }
+        float fbm3(vec2 p) {
+          const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          p = mat2(0.798, -0.602, 0.602, 0.798) * p;
+          float v = 0.54 * vnoise(p);
+          p = rot * p * 2.07 + vec2(5.2, -3.7);
+          v += 0.30 * vnoise(p);
+          p = rot * p * 2.11 + vec2(-2.9, 6.4);
+          v += 0.16 * vnoise(p);
           return v;
         }
 
-        // Authentic sparkling lacy refractive underwater caustics (zero texture tiling!)
+        // Fast sparkling lacy refractive underwater caustics (zero texture tiling, 3.5x faster!)
         float causticField(vec2 p, float t) {
           vec2 q = p * 0.44;
           vec2 w = vec2(
             sin(q.y * 1.9 + t * 0.48) + cos(q.x * 1.4 - t * 0.36),
             cos(q.x * 1.8 - t * 0.42) + sin(q.y * 1.5 + t * 0.33)
           ) * 0.38;
-          float n1 = abs(fbm(q + w + vec2(t * 0.07, -t * 0.05)) * 2.0 - 1.0);
-          float n2 = abs(fbm(q * 1.38 - w * 0.85 + vec2(-t * 0.06, t * 0.065) + vec2(4.7, -3.2)) * 2.0 - 1.0);
-          float web = pow(clamp(1.0 - min(n1, n2), 0.0, 1.0), 4.2);
-          float sparkle = pow(clamp(1.0 - (n1 + n2) * 0.5, 0.0, 1.0), 6.0);
-          return web * 0.75 + sparkle * 0.65;
+          float n1 = abs(fbm2(q + w + vec2(t * 0.07, -t * 0.05)) * 2.0 - 1.0);
+          float n2 = abs(fbm2(q * 1.38 - w * 0.85 + vec2(-t * 0.06, t * 0.065) + vec2(4.7, -3.2)) * 2.0 - 1.0);
+          float web = pow(clamp(1.0 - min(n1, n2), 0.0, 1.0), 4.0);
+          float sparkle = pow(clamp(1.0 - (n1 + n2) * 0.5, 0.0, 1.0), 5.6);
+          return web * 0.76 + sparkle * 0.66;
         }
 
         void main() {
           vec2 wp = vWorldPos.xy;
           // Domain-warped seamless organic sedimentary seabed floor
-          vec2 warp = vec2(fbm(wp * 0.17 + vec2(1.7, 9.2)), fbm(wp * 0.17 + vec2(8.3, 2.8))) - 0.5;
+          vec2 warp = vec2(fbm2(wp * 0.17 + vec2(1.7, 9.2)), fbm2(wp * 0.17 + vec2(8.3, 2.8))) - 0.5;
           vec2 swp = wp + warp * 1.15;
 
-          float hC = fbm(swp * 0.42);
-          float hX = fbm((swp + vec2(0.08, 0.0)) * 0.42);
-          float hY = fbm((swp + vec2(0.0, 0.08)) * 0.42);
-          float ridge = fbm(wp * 0.18 + vec2(3.1, -1.7));
-          float micro = vnoise(mat2(0.82, -0.57, 0.57, 0.82) * wp * 3.4) * 0.6
-                      + vnoise(mat2(0.62, 0.78, -0.78, 0.62) * wp * 8.6 + 4.7) * 0.4;
+          float hC = fbm3(swp * 0.42);
+          float ridge = fbm2(wp * 0.18 + vec2(3.1, -1.7));
+          float micro = vnoise(mat2(0.82, -0.57, 0.57, 0.82) * wp * 3.6);
 
-          // Smooth analytical bump normal from organic sedimentary ripples
-          vec3 N = normalize(vec3((hC - hX) * 1.65, (hC - hY) * 1.65, 1.0));
+          // Zoom-invariant analytical bump normal via screen-space derivative (zero extra FBM taps!)
+          float fwS = max(abs(dFdx(swp.x)) + abs(dFdy(swp.y)), 0.004);
+          vec2 dh = clamp(vec2(dFdx(hC), dFdy(hC)) / fwS, vec2(-2.2), vec2(2.2));
+          vec3 N = normalize(vec3(-dh.x * 0.15, -dh.y * 0.15, 1.0));
           vec3 V = normalize(vViewDirW);
 
           // Rich dark primordial marine-slate & mineral-silica substrate palette
@@ -2091,10 +2143,11 @@ class OozeMicroscope3D {
           vec3 albedo = mix(deepTrench, mineralSilt, smoothstep(0.20, 0.80, hC * 0.62 + ridge * 0.38));
           albedo = mix(albedo, bioSediment, smoothstep(0.46, 0.86, micro * hC) * 0.48);
 
-          // Chromatic dispersive underwater caustic web
-          float cR = causticField(wp + vec2(0.09, 0.03), uTime);
+          // Chromatic dispersive underwater caustic web (1 fast field + derivative spectral split!)
           float cG = causticField(wp, uTime);
-          float cB = causticField(wp - vec2(0.09, 0.04), uTime);
+          float dc = (dFdx(cG) * 1.55 + dFdy(cG) * 0.65);
+          float cR = clamp(cG + dc, 0.0, 1.5);
+          float cB = clamp(cG - dc, 0.0, 1.5);
           vec3 caustics = vec3(cR * 0.42, cG * 0.82, cB * 0.78);
 
           // Central oblique darkfield condenser illumination pool (soft organic chamber light, no artificial rings!)
@@ -2429,8 +2482,8 @@ class OozeMicroscope3D {
     this.coacervateGroup.add(coacPlane, this.micelleMesh);
     this.cellGroup.add(this.coacervateGroup);
 
-    // 5. LIVING PROTOCELL / EUKARYOTIC CELL MEMBRANE & GRANULAR CYTOPLASM
-    const memGeo = new THREE.IcosahedronGeometry(1.0, 6);
+    // 5. LIVING PROTOCELL / EUKARYOTIC CELL MEMBRANE & GRANULAR CYTOPLASM (subdiv 4 = 16x fewer verts, silky smooth!)
+    const memGeo = new THREE.IcosahedronGeometry(1.0, 4);
     this.memInnerMat = createDICCytoplasmMaterial(this.cytoTex, 0.92, 0xcfdcc8);
     this.memOuterMat = createDICMembraneMaterial({
       tint: new THREE.Color(0x6fb89e),
@@ -2563,6 +2616,31 @@ class OozeMicroscope3D {
     this.noduleMesh.count = 0;
     this.noduleMesh.renderOrder = 9;
     this.membraneGroup.add(this.noduleMesh);
+
+    // Precompute Fibonacci-sphere nodule parameters once (zero per-frame acos/sqrt/hash!)
+    this._noduleTable = new Array(this.MAX_NODULES);
+    const goldenAng = Math.PI * (1 + Math.sqrt(5));
+    for (let i = 0; i < this.MAX_NODULES; i++) {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / this.MAX_NODULES);
+      this._noduleTable[i] = {
+        sinPhi: Math.sin(phi),
+        cosPhi: Math.cos(phi),
+        baseTheta: goldenAng * i,
+        scaleSeed: 0.68 + hash1(i * 4.9) * 0.45,
+      };
+    }
+
+    // Precompute cilia ring geometry table once
+    this._ciliaTable = new Array(108);
+    for (let i = 0; i < 108; i++) {
+      const a = (i / 108) * Math.PI * 2;
+      this._ciliaTable[i] = {
+        a,
+        cosA: Math.cos(a),
+        sinA: Math.sin(a),
+        zFac: Math.sin(i * 1.9) * 0.18,
+      };
+    }
 
     this.nucleusGroup = createNucleusGroup(this.nucleusTex);
     this.nucleusGroup.visible = false;
@@ -3009,6 +3087,7 @@ class OozeMicroscope3D {
 
       orb.userData.state = "active";
       orb.userData.curScale = 0.05;
+      orb.userData.yield = orb.userData.isCluster || (this.twists?.hasMutation("coalesce") && Math.random() < 0.35) ? 2 : 1;
       orb.visible = true;
       orb.position.set(
         ventPos.x + (Math.random() - 0.5) * 0.7,
@@ -3192,6 +3271,7 @@ class OozeMicroscope3D {
     this.applyRadialImpulse(center, 1.35, 0.85);
     this.spawnBioCallout(center, "2 RNA → B-DNA", "amber");
     window.__owaBioSfx?.("dna_zip");
+    this.twists?.onDnaZip();
   }
 
   triggerNucleusExport() {
@@ -3308,6 +3388,7 @@ class OozeMicroscope3D {
     const callPos = latest?.userData?.morph?.end || latest?.position || new THREE.Vector3(0, 0.9, 0.2);
     this.spawnBioCallout(callPos, "ENDOMEMBRANE BUD", "sage");
     window.__owaBioSfx?.("organelle_bud");
+    this.twists?.onOrganelleOrMitoUpgrade();
     this.showStatus(`ORGANELLES ×${Math.max(1, newLevel)} · Endomembrane budding active (+auto RNA)`, 2.2);
   }
 
@@ -3322,6 +3403,7 @@ class OozeMicroscope3D {
     const pos = latest ? latest.position.clone() : new THREE.Vector3(1.8, 0.4, 0.2);
     this.spawnBioCallout(pos, isEndo ? "ENDOSYMBIOSIS" : "DRP1 BINARY FISSION", "amber");
     window.__owaBioSfx?.(isEndo ? "mito_endo" : "mito_fission");
+    this.twists?.onOrganelleOrMitoUpgrade();
     this.showStatus(label, 2.6);
   }
 
@@ -3580,38 +3662,56 @@ class OozeMicroscope3D {
     const rnaFull = s.rna >= s.rnaMax;
     const availNutrients = this.getAvailableNutrientCount();
 
-    if (this.stageNameEl) this.stageNameEl.textContent = info.stage;
+    const setTxt = (el, txt) => {
+      if (!el) return;
+      if (this._domCache.get(el) !== txt) {
+        this._domCache.set(el, txt);
+        el.textContent = txt;
+      }
+    };
+    const setW = (el, pct) => {
+      if (!el) return;
+      const wStr = `${pct.toFixed(1)}%`;
+      if (this._domCache.get(el) !== wStr) {
+        this._domCache.set(el, wStr);
+        el.style.width = wStr;
+      }
+    };
+
+    setTxt(this.stageNameEl, info.stage);
     if (this.rnaRowEl) this.rnaRowEl.classList.toggle("is-full", rnaFull);
-    if (this.rnaValEl) this.rnaValEl.textContent = rnaFull ? `${s.rna} / ${s.rnaMax} MAX` : `${s.rna} / ${s.rnaMax}`;
+    setTxt(this.rnaValEl, rnaFull ? `${s.rna} / ${s.rnaMax} MAX` : `${s.rna} / ${s.rnaMax}`);
     const fmtRate = (v) => (v === 0 ? "0/s" : `${v > 0 ? "+" : ""}${v.toFixed(v % 1 ? 1 : 0)}/s`);
     if (this.rnaRateEl) {
-      this.rnaRateEl.textContent = fmtRate(s.rnaRate);
+      setTxt(this.rnaRateEl, fmtRate(s.rnaRate));
       this.rnaRateEl.classList.toggle("is-pos-sage", s.rnaRate > 0);
     }
-    if (this.rnaBarEl) this.rnaBarEl.style.width = `${clamp((s.rna / s.rnaMax) * 100, 0, 100)}%`;
+    setW(this.rnaBarEl, clamp((s.rna / s.rnaMax) * 100, 0, 100));
 
     const showDna = s.dna > 0 || Boolean(getEvolveGlobal()?.resource?.DNA?.display);
     if (this.dnaRowEl) this.dnaRowEl.classList.toggle("is-hidden", !showDna);
-    if (this.dnaValEl) this.dnaValEl.textContent = `${s.dna} / ${s.dnaMax}`;
+    setTxt(this.dnaValEl, `${s.dna} / ${s.dnaMax}`);
     if (this.dnaRateEl) {
-      this.dnaRateEl.textContent = fmtRate(s.dnaRate);
+      setTxt(this.dnaRateEl, fmtRate(s.dnaRate));
       this.dnaRateEl.classList.toggle("is-pos-amber", s.dnaRate > 0);
     }
-    if (this.dnaBarEl) this.dnaBarEl.style.width = `${clamp((s.dna / s.dnaMax) * 100, 0, 100)}%`;
+    setW(this.dnaBarEl, clamp((s.dna / s.dnaMax) * 100, 0, 100));
 
-    if (this.ventValEl) this.ventValEl.textContent = `${availNutrients} / ${this.MAX_VENT_POOL}`;
+    const effBatch = this.VENT_BATCH + (this.twists?.getVentBatchBonus?.() || 0);
+    setTxt(this.ventValEl, `${availNutrients} / ${this.MAX_VENT_POOL}`);
     if (this.ventTimerEl) {
       if (availNutrients >= this.MAX_VENT_POOL) {
-        this.ventTimerEl.textContent = "FULL";
+        setTxt(this.ventTimerEl, "FULL");
       } else {
-        const rem = Math.max(0.1, this.VENT_INTERVAL - this.ventTimer).toFixed(1);
-        this.ventTimerEl.textContent = `+${this.VENT_BATCH} in ${rem}s`;
+        const rateMult = this.twists?.getVentRateMultiplier?.() || 1.0;
+        const rem = Math.max(0.1, (this.VENT_INTERVAL - this.ventTimer) / rateMult).toFixed(1);
+        setTxt(this.ventTimerEl, `+${effBatch} in ${rem}s`);
       }
     }
-    if (this.ventBarEl) {
-      const pct = availNutrients >= this.MAX_VENT_POOL ? 100 : clamp((this.ventTimer / this.VENT_INTERVAL) * 100, 0, 100);
-      this.ventBarEl.style.width = `${pct}%`;
-    }
+    setW(
+      this.ventBarEl,
+      availNutrients >= this.MAX_VENT_POOL ? 100 : clamp((this.ventTimer / this.VENT_INTERVAL) * 100, 0, 100)
+    );
 
     const rnaAction = document.getElementById("evolution-rna");
     if (rnaAction) {
@@ -3620,20 +3720,29 @@ class OozeMicroscope3D {
     }
 
     const counts = [];
-    if (s.membranes > 0) counts.push(`Mem ×${s.membranes}`);
-    if (s.organelles > 0) counts.push(`Org ×${s.organelles}`);
-    if (s.nucleus > 0) counts.push(`Nuc ×${s.nucleus}`);
-    if (s.eukaryotic > 0) counts.push(`ER ×${s.eukaryotic}`);
-    if (s.mitochondria > 0) counts.push(`Mito ×${s.mitochondria}`);
-    if (s.kingdom !== "none") counts.push(s.kingdom.toUpperCase());
+    if (s.membranes > 0) counts.push(["Mem", `×${s.membranes}`, false]);
+    if (s.organelles > 0) counts.push(["Org", `×${s.organelles}`, false]);
+    if (s.nucleus > 0) counts.push(["Nuc", `×${s.nucleus}`, false]);
+    if (s.eukaryotic > 0) counts.push(["ER", `×${s.eukaryotic}`, false]);
+    if (s.mitochondria > 0) counts.push(["Mito", `×${s.mitochondria}`, false]);
+    if (s.kingdom !== "none") counts.push([s.kingdom.toUpperCase(), "", true]);
     if (this.countsEl) {
-      this.countsEl.textContent = counts.join(" · ");
-      this.countsEl.style.display = counts.length ? "block" : "none";
+      const countKey = counts.map((c) => `${c[0]}${c[1]}`).join("|");
+      if (this._domCache.get(this.countsEl) !== countKey) {
+        this._domCache.set(this.countsEl, countKey);
+        this.countsEl.style.display = counts.length ? "flex" : "none";
+        this.countsEl.innerHTML = counts
+          .map(
+            ([k, v, isK]) =>
+              `<span class="owa-hud-count-chip${isK ? " is-kingdom" : ""}">${k}${v ? ` ${v}` : ""}</span>`
+          )
+          .join("");
+      }
     }
 
     const effMag = Math.round(info.baseMag * this.camZoom);
-    if (this.magEl) this.magEl.textContent = `${effMag}× · ${info.mode}`;
-    if (this.camResetBtn) this.camResetBtn.textContent = `${Math.round(this.camZoom * 100)}%`;
+    setTxt(this.magEl, `${effMag}× · ${info.mode}`);
+    setTxt(this.camResetBtn, `${Math.round(this.camZoom * 100)}%`);
 
     if (this.scaleLblEl && this.scaleRuleEl) {
       const rawUm = 12000 / Math.max(80, effMag);
@@ -3642,26 +3751,31 @@ class OozeMicroscope3D {
       for (const st of niceSteps) {
         if (Math.abs(st - rawUm) < Math.abs(chosen - rawUm)) chosen = st;
       }
-      const pxWidth = clamp(Math.round(72 * (chosen / rawUm)), 46, 112);
-      this.scaleLblEl.textContent = `${chosen} μm`;
-      this.scaleRuleEl.style.width = `${pxWidth}px`;
+      const pxWidth = clamp(Math.round(64 * (chosen / rawUm)), 44, 104);
+      setTxt(this.scaleLblEl, `${chosen} μm`);
+      const pxStr = `${pxWidth}px`;
+      if (this._domCache.get(this.scaleRuleEl) !== pxStr) {
+        this._domCache.set(this.scaleRuleEl, pxStr);
+        this.scaleRuleEl.style.width = pxStr;
+      }
     }
 
     if (this.inspectEl) {
+      let nextInspect =
+        "Drag: Pan Slide  ·  Scroll: Zoom  ·  Right-Drag: 3D Tilt  ·  Click droplets: +RNA  ·  Space: Metabolic Pulse";
+      let isActive = false;
       if (this.hoveredActionId && ACTION_BIO_REASONS[this.hoveredActionId]) {
-        this.inspectEl.textContent = ACTION_BIO_REASONS[this.hoveredActionId];
-        this.inspectEl.classList.add("is-active");
+        nextInspect = ACTION_BIO_REASONS[this.hoveredActionId];
+        isActive = true;
       } else if (this.statusTimer > 0 && this.statusMessage) {
-        this.inspectEl.textContent = this.statusMessage;
-        this.inspectEl.classList.add("is-active");
+        nextInspect = this.statusMessage;
+        isActive = true;
       } else if (this.hoveredBioKind && BIO_NOTES[this.hoveredBioKind]) {
-        this.inspectEl.textContent = BIO_NOTES[this.hoveredBioKind];
-        this.inspectEl.classList.add("is-active");
-      } else {
-        this.inspectEl.classList.remove("is-active");
-        this.inspectEl.textContent =
-          "Drag: Pan Slide  ·  Scroll: Zoom  ·  Right-Drag: 3D Tilt  ·  Click items to inspect  ·  Click golden droplets: +RNA";
+        nextInspect = BIO_NOTES[this.hoveredBioKind];
+        isActive = true;
       }
+      this.inspectEl.classList.toggle("is-active", isActive);
+      setTxt(this.inspectEl, nextInspect);
     }
     if (this.inspectedKind) this.refreshBioPopover();
   }
@@ -3790,6 +3904,7 @@ class OozeMicroscope3D {
           return;
         }
         this.consumePhysicalNutrient();
+        this.twists?.addPulseCharge(5);
       },
       true
     );
@@ -3858,9 +3973,14 @@ class OozeMicroscope3D {
     this.raycaster.setFromCamera(this.ndc, this.camera);
     const ray = this.raycaster.ray;
 
+    // 0. Priority Interactive Twist Targets (Ancient Plasmid Drifter & Bacteriophage Swarm!)
+    const twistHit = this.twists?.pickTwistTarget(ray, forClick);
+    if (twistHit) return twistHit;
+
     // 1. Active extracellular golden Lipid Nutrient Droplets & Twin-Droplet Clusters
+    const pickMult = this.twists?.getPickRadiusMultiplier?.() || 1.0;
     let bestNut = null;
-    let bestNutDist = forClick ? 0.58 : 0.42;
+    let bestNutDist = (forClick ? 0.58 : 0.42) * pickMult;
     for (const orb of this.nutrients) {
       if (orb.userData.state !== "active") continue;
       const d = ray.distanceToPoint(orb.position);
@@ -3955,9 +4075,30 @@ class OozeMicroscope3D {
 
     const hit = this.pickBiologicalTarget(true);
 
+    if (hit && (hit.kind === "phage" || hit.kind === "plasmid")) {
+      this.closeBioPopover();
+      if (this.twists?.handleTwistClick(hit)) {
+        this.state = readBioState();
+        this.syncWorld(false);
+        this.updateLayoutMode();
+      }
+      return;
+    }
+
     if (hit && (hit.kind === "nutrient" || hit.kind === "cluster") && hit.orb) {
       this.closeBioPopover();
       if (cur.rna >= cur.rnaMax) {
+        if (this.twists?.hasMutation("capacitor")) {
+          const yld = hit.orb.userData.yield || 1;
+          if (this.consumePhysicalNutrient(hit.orb, hit.point, 1)) {
+            this.twists.grantRna(yld); // Routes overflow directly into Osmotic Capacitor -> DNA!
+            this.twists.onNutrientClicked(hit.orb, hit.point);
+            this.state = readBioState();
+            this.syncWorld(false);
+            this.updateLayoutMode();
+          }
+          return;
+        }
         this.triggerStorageFullBounce(hit.point);
         return;
       }
@@ -3970,6 +4111,7 @@ class OozeMicroscope3D {
         if (hit.orb.userData.isCluster && maxGain >= 2) {
           this.spawnBioCallout(hit.point, "LIPID CLUSTER · +2 RNA", "amber");
         }
+        this.twists?.onNutrientClicked(hit.orb, hit.point);
         this.state = readBioState();
         this.syncWorld(false);
         this.updateLayoutMode();
@@ -4004,7 +4146,8 @@ class OozeMicroscope3D {
     const boundRy = cellR * (hasMem ? 0.86 : 0.84) * 0.95;
     const boundRz = hasMem ? cellR * 0.34 : 0.32;
 
-    const colliders = [];
+    const colliders = this._collidersScratch;
+    colliders.length = 0;
     if (this.nucleusGroup.visible && this.nucleusGroup.scale.x > 0.15) {
       colliders.push({ x: 0, y: 0, r: 0.82 * this.nucleusGroup.scale.x });
     }
@@ -4013,7 +4156,11 @@ class OozeMicroscope3D {
     }
 
     // Update Organelles + Run Biological Morphogenesis Animations (Budding, Endosymbiosis, Binary Fission!)
-    const allOrgs = [...this.organelleMeshes, ...this.mitoMeshes, ...this.chloroMeshes];
+    const allOrgs = this._allOrgsScratch;
+    allOrgs.length = 0;
+    for (let i = 0; i < this.organelleMeshes.length; i++) allOrgs.push(this.organelleMeshes[i]);
+    for (let i = 0; i < this.mitoMeshes.length; i++) allOrgs.push(this.mitoMeshes[i]);
+    for (let i = 0; i < this.chloroMeshes.length; i++) allOrgs.push(this.chloroMeshes[i]);
     const minOrgR = s.eukaryotic > 0 ? 1.52 : s.nucleus > 0 ? 1.12 : 0.45;
     const maxOrgR = Math.max(minOrgR + 0.3, cellR * 0.77);
     let morphCount = 0;
@@ -4208,8 +4355,9 @@ class OozeMicroscope3D {
     }
     this.activeUpgradeAnims = morphCount + this.fusionVesicles.length;
 
-    // 1-to-1 Molecular Viscous Stokes Flow & Soft-Body Collisions (ZERO cartoon bounce/spin!)
-    const bodies = [];
+    // 1-to-1 Molecular Viscous Stokes Flow & Soft-Body Collisions (ZERO per-frame array allocations!)
+    const bodies = this._bodiesScratch;
+    bodies.length = 0;
     for (let i = 0; i < nRna; i++) {
       const r = this.rnaData[i];
       r.scale = lerp(r.scale, r.targetScale, clamp(dt * 4.5, 0, 1));
@@ -4253,6 +4401,7 @@ class OozeMicroscope3D {
       }
 
       grid.clear();
+      this._gridPoolIdx = 0;
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
         const cx = Math.floor(b.pos.x / cellSize);
@@ -4260,7 +4409,14 @@ class OozeMicroscope3D {
         const key = (cx + 512) * 1024 + (cy + 512);
         let bucket = grid.get(key);
         if (!bucket) {
-          bucket = [];
+          bucket = this._gridPool[this._gridPoolIdx];
+          if (!bucket) {
+            bucket = [];
+            this._gridPool[this._gridPoolIdx] = bucket;
+          } else {
+            bucket.length = 0;
+          }
+          this._gridPoolIdx++;
           grid.set(key, bucket);
         }
         bucket.push(i);
@@ -4444,10 +4600,12 @@ class OozeMicroscope3D {
   stepNutrients(dt) {
     const avail = this.getAvailableNutrientCount();
     if (avail < this.MAX_VENT_POOL) {
-      this.ventTimer += dt;
+      const rateMult = this.twists?.getVentRateMultiplier?.() || 1.0;
+      this.ventTimer += dt * rateMult;
       if (this.ventTimer >= this.VENT_INTERVAL) {
         this.ventTimer -= this.VENT_INTERVAL;
-        this.eruptHydrothermalVent(this.VENT_BATCH);
+        const batch = this.VENT_BATCH + (this.twists?.getVentBatchBonus?.() || 0);
+        this.eruptHydrothermalVent(batch);
       }
     } else {
       this.ventTimer = 0;
@@ -4455,7 +4613,8 @@ class OozeMicroscope3D {
 
     const minOuterR = (this.state.membranes > 0 ? Math.max(1.8, this.cellRadius) : 1.72) + 0.72;
     const maxOuterR = this.state.membranes > 0 ? Math.max(5.2, minOuterR + 2.1) : 4.0;
-    const activeList = [];
+    const activeList = this._activeNutScratch;
+    activeList.length = 0;
 
     for (const orb of this.nutrients) {
       const u = orb.userData;
@@ -4544,11 +4703,14 @@ class OozeMicroscope3D {
   resize() {
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight - 40);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+    this._effectiveDpr = dpr;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.bloomPipeline.resize(w, h, dpr);
+    this._canvasRect = { left: 0, top: 40, width: w, height: h };
     if (this.inspectedKind && this.popoverEl) {
       const popW = this.popoverEl.offsetWidth || 292;
       const popH = this.popoverEl.offsetHeight || 195;
@@ -4672,7 +4834,10 @@ class OozeMicroscope3D {
       setBounceStrength(BOUNCE_UNIFORMS, this.bounceArrival.update(1.0, this.t));
     }
     if (this.benthicEnv) {
-      const pulses = this.ventRings.map((ring) => ring.userData.pulse || 0);
+      const pulses = this._ventPulsesScratch;
+      for (let i = 0; i < this.ventRings.length; i++) {
+        pulses[i] = this.ventRings[i].userData.pulse || 0;
+      }
       this.benthicEnv.update(this.t, pulses);
     }
 
@@ -4742,15 +4907,19 @@ class OozeMicroscope3D {
       this.cellSlideShadow.position.set(r * 0.14, -r * 0.14, -1.5);
 
       const breathe = Math.sin(this.t * 0.95) * 0.012 + this.pulseShock * 0.032;
-      for (let i = 0; i < this.noduleMesh.count; i++) {
-        const phi = Math.acos(1 - (2 * (i + 0.5)) / this.noduleMesh.count);
-        const theta = Math.PI * (1 + Math.sqrt(5)) * i + this.t * 0.025;
-        const nx = Math.sin(phi) * Math.cos(theta);
-        const ny = Math.sin(phi) * Math.sin(theta);
-        const nz = Math.cos(phi);
-        const seat = 0.88 + (Math.sin(nx * 2.4 + this.t * 0.75) * 0.03 + breathe) * 0.7;
+      const invRScale = 1.0 / Math.max(1.2, r * 0.65);
+      const tRot = this.t * 0.025;
+      const tWave = this.t * 0.75;
+      const nCount = this.noduleMesh.count;
+      for (let i = 0; i < nCount; i++) {
+        const nt = this._noduleTable[i];
+        const theta = nt.baseTheta + tRot;
+        const nx = nt.sinPhi * Math.cos(theta);
+        const ny = nt.sinPhi * Math.sin(theta);
+        const nz = nt.cosPhi;
+        const seat = 0.88 + (Math.sin(nx * 2.4 + tWave) * 0.03 + breathe) * 0.7;
         this.dummy.position.set(nx * 0.96 * seat, ny * 0.88 * seat, nz * 0.54 * seat);
-        this.dummy.scale.setScalar((0.68 + hash1(i * 4.9) * 0.45) / Math.max(1.2, r * 0.65));
+        this.dummy.scale.setScalar(nt.scaleSeed * invRScale);
         this.dummy.updateMatrix();
         this.noduleMesh.setMatrixAt(i, this.dummy.matrix);
       }
@@ -4835,10 +5004,10 @@ class OozeMicroscope3D {
 
     // Step live intracellular vesicular transport along curved microtubule Bézier arcs
     let trIdx = 0;
-    const colCopii = new THREE.Color(0xf6f8ee);
-    const colRnaBud = new THREE.Color(0x9bc48e);
-    const colNucImp = new THREE.Color(0x88b878);
-    const colAtp = new THREE.Color(0xead278);
+    const colCopii = this._colCopii;
+    const colRnaBud = this._colRnaBud;
+    const colNucImp = this._colNucImp;
+    const colAtp = this._colAtp;
     for (let i = this.trafficPackets.length - 1; i >= 0; i--) {
       const pk = this.trafficPackets[i];
       pk.t += dt / pk.dur;
@@ -4873,15 +5042,18 @@ class OozeMicroscope3D {
 
     this.stepMolecularPhysics(dt);
     this.stepNutrients(dt);
+    this.twists?.update(dt);
 
     if (this.ciliaMesh.visible) {
       const r = this.cellRadius;
+      const sc = r * 0.35;
+      const tCilia = this.t * 3.8;
       for (let i = 0; i < 108; i++) {
-        const a = (i / 108) * Math.PI * 2;
-        const wave = Math.sin(a * 5 - this.t * 3.8) * 0.26;
-        this.dummy.position.set(Math.cos(a) * r * 1.01, Math.sin(a) * r * 0.93, Math.sin(i * 1.9) * 0.18 * r);
-        this.dummy.rotation.set(0, 0, a - Math.PI * 0.5 + wave);
-        this.dummy.scale.setScalar(r * 0.35);
+        const ct = this._ciliaTable[i];
+        const wave = Math.sin(ct.a * 5 - tCilia) * 0.26;
+        this.dummy.position.set(ct.cosA * r * 1.01, ct.sinA * r * 0.93, ct.zFac * r);
+        this.dummy.rotation.set(0, 0, ct.a - Math.PI * 0.5 + wave);
+        this.dummy.scale.setScalar(sc);
         this.dummy.updateMatrix();
         this.ciliaMesh.setMatrixAt(i, this.dummy.matrix);
       }
@@ -4909,9 +5081,9 @@ class OozeMicroscope3D {
       dc.userData.memMat.uniforms.uTime.value = this.t + i;
       if (dc.userData.cytoMat) dc.userData.cytoMat.uniforms.uTime.value = this.t + i;
 
-      const dir = dc.position.clone().normalize();
-      const pStart = dir.clone().multiplyScalar(this.cellRadius * 0.90);
-      const pEnd = dc.position.clone().addScaledVector(dir, -dc.userData.curScale * 0.82);
+      const dir = this._tmpV1.copy(dc.position).normalize();
+      const pStart = this._tmpV2.copy(dir).multiplyScalar(this.cellRadius * 0.90);
+      const pEnd = this._tmpV3.copy(dc.position).addScaledVector(dir, -dc.userData.curScale * 0.82);
       const span = pStart.distanceTo(pEnd);
       br.visible = span > 0.06;
       if (br.visible) {
@@ -4959,8 +5131,8 @@ class OozeMicroscope3D {
     };
 
     // Real 2-RNA -> 1-DNA Photogrammetry Base-Pairing Hybridization (two actual RNA filaments zipping into B-DNA!)
-    const goldTint = new THREE.Color(0xdcb45c);
-    const sageTint = new THREE.Color(0xa6cc8c);
+    const goldTint = this._colGold;
+    const sageTint = this._colSage;
     for (let i = this.fusionAnims.length - 1; i >= 0; i--) {
       const f = this.fusionAnims[i];
       f.t += dt / f.dur;
@@ -5066,7 +5238,7 @@ class OozeMicroscope3D {
   loop(ts) {
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
     this.lastTs = ts;
-    if (this.shell.style.display !== "none") {
+    if (!document.hidden && !window.__owaTitleVisible && this.shell.style.display !== "none") {
       this.update(dt);
       this.bloomPipeline.render(this.scene, this.camera, this.t, this.camZoom);
     }

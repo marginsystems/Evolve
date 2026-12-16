@@ -689,11 +689,19 @@ export function createBenthicEnvironment(bounceUniforms, ventPositions, floorZ =
         float fbmRock(vec2 p) {
           const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
           p = mat2(0.798, -0.602, 0.602, 0.798) * p;
-          float v = 0.0;
-          v += 0.50 * vnoise(p); p = rot * p * 2.08 + vec2(4.1, -2.3);
-          v += 0.26 * vnoise(p); p = rot * p * 2.11 + vec2(-3.7, 6.2);
-          v += 0.15 * vnoise(p); p = rot * p * 2.09 + vec2(7.5, 1.8);
-          v += 0.09 * vnoise(p);
+          float v = 0.54 * vnoise(p);
+          p = rot * p * 2.08 + vec2(4.1, -2.3);
+          v += 0.30 * vnoise(p);
+          p = rot * p * 2.11 + vec2(-3.7, 6.2);
+          v += 0.16 * vnoise(p);
+          return v;
+        }
+        float fbmRock2(vec2 p) {
+          const mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          p = mat2(0.798, -0.602, 0.602, 0.798) * p;
+          float v = 0.64 * vnoise(p);
+          p = rot * p * 2.08 + vec2(4.1, -2.3);
+          v += 0.36 * vnoise(p);
           return v;
         }
 
@@ -702,14 +710,14 @@ export function createBenthicEnvironment(bounceUniforms, ventPositions, floorZ =
           vec3 V = normalize(vViewDirW);
           float h = max(0.0, vWorldPos.z - uFloorZ);
 
-          // Fine porous volcanic basalt / mineral micro-bump normal perturbation
+          // Fine porous volcanic basalt / mineral micro-bump normal via screen-space derivative (3x faster!)
           vec2 p = vWorldPos.xy * 1.55;
           float bC = fbmRock(p);
-          float bX = fbmRock(p + vec2(0.045, 0.0));
-          float bY = fbmRock(p + vec2(0.0, 0.045));
+          float fwR = max(abs(dFdx(p.x)) + abs(dFdy(p.y)), 0.004);
+          vec2 db = clamp(vec2(dFdx(bC), dFdy(bC)) / fwR, vec2(-2.2), vec2(2.2));
           float ridge = 1.0 - abs(bC * 2.0 - 1.0);
           float fine = vnoise(mat2(0.76, -0.65, 0.65, 0.76) * vWorldPos.xy * 7.8);
-          vec3 N = normalize(baseN + vec3((bC - bX) * 2.4, (bC - bY) * 2.4, 0.0));
+          vec3 N = normalize(baseN + vec3(-db.x * 0.16, -db.y * 0.16, 0.0));
 
           vec3 darkBasalt  = uIsVent > 0.5 ? vec3(0.014, 0.022, 0.026) : vec3(0.016, 0.032, 0.040);
           vec3 silicaRidge = uIsVent > 0.5 ? vec3(0.046, 0.056, 0.058) : vec3(0.052, 0.088, 0.090);
@@ -752,8 +760,8 @@ export function createBenthicEnvironment(bounceUniforms, ventPositions, floorZ =
           if (uIsVent > 0.5) {
             vec2 lp = vLocalPos.xy;
             // Warp fissure shape organically so every vent has a jagged natural volcanic fracture!
-            float warpA = fbmRock(lp * 2.4 + vec2(3.1, -1.7)) - 0.5;
-            float warpB = fbmRock(lp * 2.4 + vec2(-2.4, 4.3)) - 0.5;
+            float warpA = fbmRock2(lp * 2.4 + vec2(3.1, -1.7)) - 0.5;
+            float warpB = fbmRock2(lp * 2.4 + vec2(-2.4, 4.3)) - 0.5;
             vec2 warpedP = lp + vec2(warpA, warpB) * 0.28;
             float fissureR = length(warpedP * vec2(1.0, 1.38));
 
@@ -762,7 +770,7 @@ export function createBenthicEnvironment(bounceUniforms, ventPositions, floorZ =
             float hotCore = smoothstep(0.24, 0.02, fissureR) * smoothstep(0.10, 0.55, vLocalPos.z);
 
             // Jagged glowing lava/mineral fracture cracks radiating across the dark basalt rim!
-            float crackNoise = 1.0 - abs(fbmRock(lp * 3.8 + vec2(warpA * 1.6, warpB * 1.6)) * 2.0 - 1.0);
+            float crackNoise = 1.0 - abs(fbmRock2(lp * 3.8 + vec2(warpA * 1.6, warpB * 1.6)) * 2.0 - 1.0);
             float cracks = pow(clamp(crackNoise, 0.0, 1.0), 7.5) * smoothstep(1.18, 0.28, fissureR) * smoothstep(0.32, 0.85, vLocalPos.z);
 
             // Warm fiery bounce spill lighting the inner rock lip of the dark volcanic crater!

@@ -1,24 +1,29 @@
 :root {
-  --evo-bg: #161513;
-  --evo-panel: #1c1a17;
-  --evo-elevated: #25221e;
-  --evo-elevated-hover: #2f2b25;
-  --evo-ink: #efe8da;
-  --evo-muted: #aba08f;
-  --evo-subtle: #7c7264;
-  --evo-hairline: rgba(239, 232, 218, 0.11);
-  --evo-hairline-strong: rgba(239, 232, 218, 0.24);
-  --evo-sage: #5ea873;
-  --evo-sage-fill: #448959;
-  --evo-sage-hover: #3b794e;
-  --evo-amber: #d99b43;
-  --evo-terracotta: #cf654c;
+  --evo-bg: #081216;
+  --evo-panel: #0c191f;
+  --evo-elevated: #12252d;
+  --evo-elevated-hover: #19343f;
+  --evo-glass: rgba(8, 22, 28, 0.78);
+  --evo-glass-strong: rgba(7, 19, 25, 0.90);
+  --evo-ink: #eaf4f1;
+  --evo-muted: #93b3ad;
+  --evo-subtle: #648480;
+  --evo-hairline: rgba(124, 218, 208, 0.14);
+  --evo-hairline-strong: rgba(124, 218, 208, 0.28);
+  --evo-specular: rgba(154, 242, 232, 0.14);
+  --evo-sage: #5ad89d;
+  --evo-sage-fill: #248a6a;
+  --evo-sage-hover: #1e775b;
+  --evo-cyan: #62d8cf;
+  --evo-amber: #f0bc5e;
+  --evo-terracotta: #ea7d64;
+  --evo-crimson: #f0606b;
   --evo-font-display: "Fraunces", Georgia, serif;
   --evo-font-body: "DM Sans", system-ui, -apple-system, sans-serif;
   --evo-font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* ---------- Core Evolve Warm Herbarium Override (Zero AI slop, crisp editorial stone) ---------- */
+/* ---------- Core Evolve Abyssal Bio-Optical Theme ---------- */
 
 html,
 body,
@@ -37,11 +42,12 @@ html.dark body {
   display: none !important;
 }
 
-/* Top bar: safe clearance for OWA top-left badge + crisp height & typography */
+/* Top bar: generous safe clearance for OWA top-left badge (including 4-6 digit EVO score!) */
 #topBar.topBar {
-  background-color: var(--evo-panel) !important;
+  background: linear-gradient(180deg, rgba(10, 24, 30, 0.96) 0%, rgba(6, 16, 21, 0.98) 100%) !important;
   border-bottom: 1px solid var(--evo-hairline-strong) !important;
-  padding: 0 14px 0 60px !important;
+  box-shadow: 0 4px 18px rgba(1, 8, 12, 0.35), inset 0 -1px 0 rgba(130, 224, 214, 0.06);
+  padding: 0 14px 0 clamp(136px, 12.2vw, 160px) !important;
   height: 40px !important;
   min-height: 40px !important;
   display: flex !important;
@@ -67,9 +73,19 @@ html.dark body {
   flex-shrink: 0;
 }
 
+#topBar .planetWrap::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--evo-cyan);
+  box-shadow: 0 0 8px rgba(98, 216, 208, 0.85);
+  flex-shrink: 0;
+}
+
 #topBar .calendar {
   font-family: var(--evo-font-mono) !important;
-  font-size: 12px !important;
+  font-size: 11.5px !important;
   color: var(--evo-muted) !important;
   flex: 1;
   text-align: center;
@@ -97,29 +113,36 @@ html.dark body {
   gap: 6px;
   height: 28px;
   padding: 0 10px;
-  border-radius: 3px;
+  border-radius: 5px;
   border: 1px solid var(--evo-hairline-strong);
-  background: var(--evo-elevated);
+  background: rgba(16, 36, 44, 0.72);
+  box-shadow: inset 0 1px 0 var(--evo-specular);
   color: var(--evo-ink);
   font-family: var(--evo-font-mono);
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
 }
 
 .owa-bar-btn:hover {
-  background: var(--evo-elevated-hover);
-  border-color: rgba(239, 232, 218, 0.42);
+  background: rgba(24, 52, 62, 0.90);
+  border-color: rgba(124, 224, 214, 0.50);
+  color: #ffffff;
+}
+
+.owa-bar-btn:active {
+  transform: translateY(0.5px);
 }
 
 .owa-bar-btn.is-score {
-  border-color: rgba(217, 155, 67, 0.42);
+  border-color: rgba(240, 188, 94, 0.42);
+  background: rgba(34, 28, 16, 0.52);
   color: var(--evo-amber);
 }
 
 .owa-bar-btn.is-score strong {
-  color: var(--evo-ink);
+  color: #fff5e0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -214,16 +237,16 @@ html.dark body {
   margin-right: 4px !important;
 }
 
-/* Tooltips & Poppers in matching Warm Herbarium Stone */
+/* Tooltips & Poppers in matching Abyssal Bio-Optical Glass */
 html.dark .popper,
 .popper {
-  background-color: #23201c !important;
+  background: linear-gradient(180deg, rgba(11, 27, 34, 0.97) 0%, rgba(6, 16, 22, 0.99) 100%) !important;
   color: var(--evo-ink) !important;
   border: 1px solid var(--evo-hairline-strong) !important;
-  border-radius: 4px !important;
+  border-radius: 7px !important;
   font-family: var(--evo-font-body) !important;
   font-size: 12.5px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
+  box-shadow: 0 12px 32px rgba(1, 8, 12, 0.68), inset 0 1px 0 var(--evo-specular) !important;
   z-index: 600 !important;
 }
 
@@ -235,7 +258,7 @@ html.dark .popper,
 }
 
 #resources .resource {
-  background: rgba(22, 21, 19, 0.5) !important;
+  background: rgba(8, 20, 26, 0.55) !important;
   border-bottom: 1px solid var(--evo-hairline) !important;
   padding: 5px 8px !important;
   font-family: var(--evo-font-mono) !important;
@@ -244,7 +267,7 @@ html.dark .popper,
 }
 
 #resources .resource:nth-child(even) {
-  background: rgba(37, 34, 30, 0.45) !important;
+  background: rgba(16, 36, 44, 0.42) !important;
 }
 
 #resources .resource .name {
@@ -269,6 +292,110 @@ html.dark .popper,
 #mainColumn > .b-tabs .tab-content {
   padding-bottom: 6px !important;
   overflow: visible !important;
+}
+
+/* Global Styled "Evolving" Sentience Progress Bar (Fixes unstyled native Bulma progress pill everywhere!) */
+#evolution .evolving,
+html.dark #evolution .evolving {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 26px !important;
+  margin: 10px 0 2px 0 !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  overflow: hidden !important;
+  background: rgba(4, 14, 19, 0.90) !important;
+  border: 1px solid rgba(102, 218, 202, 0.32) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.58), 0 4px 16px rgba(2, 12, 16, 0.36) !important;
+}
+
+#evolution .evolving.is-ready,
+html.dark #evolution .evolving.is-ready {
+  border-color: rgba(240, 188, 94, 0.68) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.42), 0 0 18px rgba(240, 188, 94, 0.28) !important;
+}
+
+#evolution .evolving .progress,
+html.dark #evolution .evolving .progress {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #36c494 !important;
+  overflow: hidden !important;
+}
+
+#evolution .evolving .progress::-webkit-progress-bar {
+  background: transparent !important;
+}
+
+#evolution .evolving .progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #166a65 0%, #2eb48c 54%, #64e2a8 84%, #f2c265 100%) !important;
+  border-radius: 0 4px 4px 0 !important;
+  box-shadow: 0 0 16px rgba(90, 224, 174, 0.55) !important;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#evolution .evolving .progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #166a65 0%, #2eb48c 54%, #64e2a8 84%, #f2c265 100%) !important;
+  border-radius: 0 4px 4px 0 !important;
+}
+
+#evolution .evolving::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(196, 255, 240, 0.14) 48%,
+    rgba(255, 232, 176, 0.16) 52%,
+    transparent 80%
+  ) !important;
+  transform: translateX(-100%);
+  animation: owa-evo-sheen 4.4s ease-in-out infinite !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
+}
+
+@keyframes owa-evo-sheen {
+  0%, 55% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+#evolution .evolving::after,
+html.dark #evolution .evolving::after {
+  content: attr(data-evo-label) !important;
+  position: absolute !important;
+  inset: 0 !important;
+  top: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-family: var(--evo-font-mono) !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  color: #f3fcf9 !important;
+  text-shadow: 0 1px 4px rgba(2, 10, 14, 0.94), 0 0 10px rgba(4, 18, 22, 0.72) !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+#evolution .evolving:not([data-evo-label])::after,
+html.dark #evolution .evolving:not([data-evo-label])::after {
+  content: "EVOLVING TO SENTIENCE" !important;
 }
 
 #evolution {
@@ -548,12 +675,12 @@ html.dark .action.owa-guide-focus .button,
   flex-direction: column;
   gap: 15px;
   padding: 26px 28px;
-  background: rgba(18, 17, 15, 0.88);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(239, 232, 218, 0.16);
-  border-radius: 5px;
-  box-shadow: 0 18px 46px rgba(24, 30, 22, 0.28);
+  background: linear-gradient(180deg, rgba(10, 26, 32, 0.88) 0%, rgba(6, 16, 21, 0.94) 100%);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid rgba(124, 218, 208, 0.22);
+  border-radius: 8px;
+  box-shadow: 0 20px 52px rgba(1, 8, 12, 0.56), inset 0 1px 0 var(--evo-specular);
 }
 
 .owa-title-eyebrow {
@@ -714,7 +841,9 @@ html.dark .action.owa-guide-focus .button,
   position: fixed;
   inset: 0;
   z-index: 9500;
-  background: rgba(12, 11, 10, 0.68);
+  background: rgba(3, 10, 14, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -722,12 +851,13 @@ html.dark .action.owa-guide-focus .button,
 }
 
 .owa-modal-sheet {
-  width: min(520px, 100%);
+  width: min(540px, 100%);
   max-height: calc(100vh - 48px);
   overflow-y: auto;
-  background: var(--evo-panel);
+  background: linear-gradient(180deg, rgba(11, 28, 35, 0.96) 0%, rgba(6, 17, 22, 0.98) 100%);
   border: 1px solid var(--evo-hairline-strong);
-  border-radius: 4px;
+  border-radius: 9px;
+  box-shadow: 0 24px 64px rgba(1, 7, 11, 0.72), inset 0 1px 0 var(--evo-specular);
   padding: 24px 26px;
   display: flex;
   flex-direction: column;
@@ -866,11 +996,14 @@ html.dark .action.owa-guide-focus .button,
 }
 
 @media (max-width: 760px) {
+  #topBar.topBar {
+    padding-left: 118px !important;
+  }
   .owa-title-overlay {
     padding: 16px 20px;
   }
   .owa-title-scrim {
-    background: linear-gradient(180deg, rgba(22, 21, 19, 0.94) 0%, rgba(22, 21, 19, 0.88) 70%, rgba(22, 21, 19, 0.72) 100%);
+    background: linear-gradient(180deg, rgba(6, 16, 21, 0.94) 0%, rgba(6, 16, 21, 0.88) 70%, rgba(6, 16, 21, 0.72) 100%);
   }
   .owa-bar-btn span {
     display: none;
@@ -889,7 +1022,7 @@ html.dark .action.owa-guide-focus .button,
   right: 0;
   bottom: 0;
   z-index: 10;
-  background: #070c09;
+  background: #040b0e;
   overflow: hidden;
   display: none;
 }
@@ -910,45 +1043,65 @@ html.dark .action.owa-guide-focus .button,
   cursor: grabbing !important;
 }
 
-/* Floating Top-Left Compact Resource & Specimen HUD */
+/* Floating Top-Left Compact Specimen & Resource Telemetry Card (Abyssal Darkfield Glass) */
 .owa-ooze-hud-top-left {
   position: fixed;
   top: 52px;
   left: 14px;
   z-index: 34;
-  width: 248px;
+  width: 262px;
   pointer-events: auto;
 }
 
 .owa-hud-res-card {
-  background: rgba(16, 15, 13, 0.86);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(239, 232, 218, 0.14);
-  border-radius: 5px;
-  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(9, 25, 32, 0.89) 0%, rgba(5, 14, 19, 0.94) 100%);
+  border: 1px solid rgba(114, 212, 202, 0.24);
+  border-radius: 8px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 12px 32px rgba(1, 8, 12, 0.56), inset 0 1px 0 rgba(154, 242, 232, 0.16);
 }
 
 .owa-hud-species {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   font-family: var(--evo-font-display);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--evo-ink);
   letter-spacing: -0.01em;
   min-width: 0;
 }
 
-.owa-hud-species > span:last-child {
+.owa-hud-species > span:nth-child(2) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.owa-combo-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(240, 188, 94, 0.18);
+  border: 1px solid rgba(240, 188, 94, 0.52);
+  color: #ffe09a;
+  font-family: var(--evo-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: none;
+  box-shadow: 0 0 10px rgba(240, 188, 94, 0.26);
+}
+
+.owa-combo-badge.is-live {
+  display: inline-flex;
+  align-items: center;
 }
 
 .owa-ooze-dot {
@@ -956,8 +1109,14 @@ html.dark .action.owa-guide-focus .button,
   height: 7px;
   border-radius: 50%;
   background: var(--evo-sage);
-  box-shadow: 0 0 8px rgba(94, 168, 115, 0.8);
+  box-shadow: 0 0 9px rgba(90, 216, 157, 0.90);
   flex-shrink: 0;
+  animation: owa-dot-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes owa-dot-breathe {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
 }
 
 .owa-hud-res-row {
@@ -976,17 +1135,17 @@ html.dark .action.owa-guide-focus .button,
   justify-content: space-between;
   gap: 6px;
   font-family: var(--evo-font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .owa-hud-res-meta .lbl {
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
-.owa-hud-res-meta .lbl.is-sage { color: #7ae09b; }
-.owa-hud-res-meta .lbl.is-amber { color: #f0be62; }
+.owa-hud-res-meta .lbl.is-sage { color: #6ce8ab; }
+.owa-hud-res-meta .lbl.is-amber { color: #f4c56a; }
 
 .owa-hud-res-meta .val {
   color: var(--evo-ink);
@@ -996,43 +1155,55 @@ html.dark .action.owa-guide-focus .button,
 
 .owa-hud-res-meta .rate {
   color: var(--evo-subtle);
-  font-size: 10.5px;
+  font-size: 10px;
   min-width: 38px;
   text-align: right;
 }
 
-.owa-hud-res-meta .rate.is-pos-sage { color: #7ae09b; }
-.owa-hud-res-meta .rate.is-pos-amber { color: #f0be62; }
+.owa-hud-res-meta .rate.is-pos-sage { color: #6ce8ab; }
+.owa-hud-res-meta .rate.is-pos-amber { color: #f4c56a; }
 
 .owa-hud-bar {
-  height: 4px;
+  height: 5px;
   width: 100%;
-  background: rgba(239, 232, 218, 0.10);
-  border-radius: 2px;
+  background: rgba(124, 218, 208, 0.10);
+  border-radius: 999px;
   overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .owa-hud-bar-fill {
   height: 100%;
   width: 0%;
+  border-radius: 999px;
   transition: width 180ms ease;
 }
 
-.owa-hud-bar-fill.is-sage { background: #5ea873; }
-.owa-hud-bar-fill.is-amber { background: #d99b43; }
-.owa-hud-bar-fill.is-vent { background: linear-gradient(90deg, #3c9c78, #7ae09b); transition: width 120ms linear; }
+.owa-hud-bar-fill.is-sage {
+  background: linear-gradient(90deg, #279878, #6ae8ac);
+  box-shadow: 0 0 8px rgba(90, 224, 166, 0.45);
+}
+.owa-hud-bar-fill.is-amber {
+  background: linear-gradient(90deg, #c27d28, #f4c56a);
+  box-shadow: 0 0 8px rgba(244, 197, 106, 0.42);
+}
+.owa-hud-bar-fill.is-vent {
+  background: linear-gradient(90deg, #218886, #64e2cf);
+  transition: width 120ms linear;
+}
 
 .owa-hud-res-row.is-full .owa-hud-bar-fill.is-sage {
-  background: #e09a43;
+  background: linear-gradient(90deg, #cf832a, #f8cc70);
+  box-shadow: 0 0 10px rgba(244, 197, 106, 0.55);
 }
 
 .owa-hud-res-row.is-full .val {
-  color: #f4be66;
+  color: #f6ca70;
 }
 
 .owa-hud-vent-row {
   padding-top: 7px;
-  border-top: 1px solid rgba(239, 232, 218, 0.09);
+  border-top: 1px solid rgba(124, 218, 208, 0.11);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1049,9 +1220,9 @@ html.dark .action.owa-guide-focus .button,
 }
 
 .owa-hud-vent-meta .lbl {
-  color: #6bc7a4;
+  color: var(--evo-cyan);
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
@@ -1063,29 +1234,76 @@ html.dark .action.owa-guide-focus .button,
 
 .owa-hud-vent-meta .rate {
   color: var(--evo-subtle);
-  min-width: 44px;
+  min-width: 48px;
   text-align: right;
 }
 
 .owa-hud-vent-bar {
-  height: 2.5px;
+  height: 3px;
   width: 100%;
-  background: rgba(239, 232, 218, 0.08);
-  border-radius: 2px;
+  background: rgba(124, 218, 208, 0.09);
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .owa-hud-counts {
   padding-top: 7px;
-  border-top: 1px solid rgba(239, 232, 218, 0.09);
+  border-top: 1px solid rgba(124, 218, 208, 0.11);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   font-family: var(--evo-font-mono);
-  font-size: 10px;
-  line-height: 1.45;
-  color: var(--evo-muted);
+  font-size: 9.5px;
   font-variant-numeric: tabular-nums;
 }
 
-/* Floating Top-Right Mag + Log + Settings Controls (zero horizontal jitter!) */
+.owa-hud-count-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(124, 218, 208, 0.08);
+  border: 1px solid rgba(124, 218, 208, 0.14);
+  color: #b5d4ce;
+  line-height: 1.2;
+}
+
+.owa-hud-count-chip.is-kingdom {
+  background: rgba(90, 216, 157, 0.14);
+  border-color: rgba(90, 216, 157, 0.34);
+  color: #82f0bc;
+  font-weight: 700;
+}
+
+.owa-hud-mut-chips {
+  padding-top: 7px;
+  border-top: 1px solid rgba(124, 218, 208, 0.11);
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.owa-hud-mut-chips.has-muts {
+  display: flex;
+}
+
+.owa-mut-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(240, 188, 94, 0.12);
+  border: 1px solid rgba(240, 188, 94, 0.30);
+  color: #f6d48a;
+  font-family: var(--evo-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+/* Floating Top-Right Mag + Mutations + Log + Settings Controls (zero horizontal jitter!) */
 .owa-ooze-hud-top-right {
   position: fixed;
   top: 52px;
@@ -1103,12 +1321,11 @@ html.dark .action.owa-guide-focus .button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 10px;
-  background: rgba(16, 15, 13, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(217, 155, 67, 0.30);
-  border-radius: 5px;
+  padding: 0 11px;
+  background: linear-gradient(180deg, rgba(9, 25, 32, 0.90) 0%, rgba(5, 14, 19, 0.95) 100%);
+  border: 1px solid rgba(240, 188, 94, 0.34);
+  border-radius: 6px;
+  box-shadow: 0 8px 22px rgba(1, 8, 12, 0.44), inset 0 1px 0 rgba(255, 224, 152, 0.12);
   font-family: var(--evo-font-mono);
   font-size: 10.5px;
   font-weight: 600;
@@ -1122,27 +1339,233 @@ html.dark .action.owa-guide-focus .button,
   appearance: none;
   height: 30px;
   padding: 0 11px;
-  border-radius: 5px;
-  border: 1px solid rgba(239, 232, 218, 0.16);
-  background: rgba(24, 22, 19, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: 6px;
+  border: 1px solid rgba(124, 218, 208, 0.24);
+  background: linear-gradient(180deg, rgba(11, 28, 36, 0.90) 0%, rgba(6, 17, 23, 0.95) 100%);
+  box-shadow: 0 8px 22px rgba(1, 8, 12, 0.42), inset 0 1px 0 var(--evo-specular);
   color: var(--evo-ink);
   font-family: var(--evo-font-mono);
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 140ms ease;
 }
 
 .owa-hud-pill-btn:hover,
 .owa-hud-pill-btn.is-on {
-  background: rgba(45, 41, 35, 0.94);
-  border-color: var(--evo-sage);
+  background: rgba(24, 58, 68, 0.94);
+  border-color: var(--evo-cyan);
   color: #ffffff;
 }
 
-/* Bottom-Center Live Organelle Biology Readout & Controls Hint (crisp over luminous DIC slide) */
+.owa-hud-pill-btn.is-mut-ready {
+  border-color: rgba(240, 188, 94, 0.72);
+  background: linear-gradient(180deg, rgba(56, 42, 16, 0.88) 0%, rgba(30, 24, 12, 0.92) 100%);
+  color: #ffe39e;
+  font-weight: 700;
+  box-shadow: 0 0 18px rgba(240, 188, 94, 0.34), inset 0 1px 0 rgba(255, 232, 172, 0.22);
+  animation: owa-mut-pulse 1.8s ease-in-out infinite;
+}
+
+.owa-hud-pill-btn.is-hidden {
+  display: none;
+}
+
+@keyframes owa-mut-pulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(240, 188, 94, 0.26); }
+  50% { box-shadow: 0 0 22px rgba(240, 188, 94, 0.56); }
+}
+
+/* Dynamic Benthic Twist / Micro-Event Alert Banner (Clean floating gap below Step Tracker!) */
+.owa-event-banner {
+  position: fixed;
+  top: 134px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  z-index: 33;
+  max-width: min(468px, calc(100vw - 560px));
+  min-width: 280px;
+  padding: 8px 14px 10px 12px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(10, 28, 35, 0.93) 0%, rgba(5, 15, 21, 0.97) 100%);
+  border: 1px solid rgba(114, 218, 206, 0.34);
+  box-shadow: 0 12px 32px rgba(1, 8, 12, 0.58), inset 0 1px 0 var(--evo-specular);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.owa-event-banner.is-open {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.owa-event-banner.is-top {
+  top: 52px;
+}
+
+.owa-event-banner.is-amber {
+  border-color: rgba(240, 188, 94, 0.54);
+}
+.owa-event-banner.is-crimson {
+  border-color: rgba(240, 96, 107, 0.62);
+  background: linear-gradient(180deg, rgba(36, 14, 20, 0.90) 0%, rgba(18, 8, 13, 0.94) 100%);
+}
+.owa-event-banner.is-cyan {
+  border-color: rgba(98, 216, 208, 0.60);
+}
+
+.owa-event-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--evo-cyan);
+  box-shadow: 0 0 10px currentColor;
+}
+.owa-event-banner.is-amber .owa-event-dot { background: var(--evo-amber); color: var(--evo-amber); }
+.owa-event-banner.is-crimson .owa-event-dot { background: var(--evo-crimson); color: var(--evo-crimson); }
+.owa-event-banner.is-cyan .owa-event-dot { background: var(--evo-cyan); color: var(--evo-cyan); }
+
+.owa-event-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.owa-event-title {
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #f4fbf8;
+}
+.owa-event-banner.is-amber .owa-event-title { color: #ffd98a; }
+.owa-event-banner.is-crimson .owa-event-title { color: #ff9ba3; }
+.owa-event-banner.is-cyan .owa-event-title { color: #96f2ec; }
+
+.owa-event-desc {
+  font-family: var(--evo-font-body);
+  font-size: 12px;
+  line-height: 1.3;
+  color: rgba(226, 240, 236, 0.86);
+}
+
+.owa-event-timer {
+  font-family: var(--evo-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--evo-ink);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.owa-event-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.owa-event-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--evo-cyan);
+  transition: width 140ms linear;
+}
+.owa-event-banner.is-amber .owa-event-bar-fill { background: var(--evo-amber); }
+.owa-event-banner.is-crimson .owa-event-bar-fill { background: var(--evo-crimson); }
+
+/* Bottom-Left Active Metabolic Pulse Button (Baseline-aligned at bottom:36px with Action Dock & Zoom Bar!) */
+.owa-pulse-dock {
+  position: fixed;
+  left: 14px;
+  bottom: 36px;
+  z-index: 36;
+  pointer-events: auto;
+}
+
+.owa-pulse-btn {
+  appearance: none;
+  position: relative;
+  height: 36px;
+  min-width: 146px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(124, 218, 208, 0.26);
+  background: linear-gradient(180deg, rgba(10, 28, 36, 0.91) 0%, rgba(5, 16, 22, 0.96) 100%);
+  box-shadow: 0 10px 26px rgba(1, 8, 12, 0.48), inset 0 1px 0 var(--evo-specular);
+  color: var(--evo-muted);
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 80ms ease;
+}
+
+.owa-pulse-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(32, 148, 132, 0.28) 0%, rgba(92, 230, 198, 0.34) 100%);
+  pointer-events: none;
+  transition: width 160ms linear;
+}
+
+.owa-pulse-lbl,
+.owa-pulse-pct {
+  position: relative;
+  z-index: 2;
+  font-variant-numeric: tabular-nums;
+}
+
+.owa-pulse-btn.is-ready {
+  border-color: rgba(98, 232, 202, 0.72);
+  color: #e6fff8;
+  box-shadow: 0 0 22px rgba(72, 224, 194, 0.36), inset 0 1px 0 rgba(190, 255, 244, 0.25);
+}
+
+.owa-pulse-btn.is-ready .owa-pulse-fill {
+  background: linear-gradient(90deg, rgba(28, 152, 130, 0.56) 0%, rgba(94, 234, 198, 0.44) 100%);
+}
+
+.owa-pulse-btn.is-ready:hover {
+  border-color: #9bfcf0;
+  transform: translateY(-1px);
+}
+
+.owa-pulse-btn.is-overdrive {
+  border-color: rgba(244, 197, 106, 0.78);
+  color: #fff2cc;
+  box-shadow: 0 0 24px rgba(244, 197, 106, 0.38);
+}
+
+.owa-pulse-btn.is-overdrive .owa-pulse-fill {
+  background: linear-gradient(90deg, rgba(200, 134, 38, 0.52) 0%, rgba(244, 197, 106, 0.46) 100%);
+}
+
+/* Bottom-Center Live Organelle Biology Readout & Controls Hint */
 .owa-ooze-inspect-bar {
   position: fixed;
   bottom: 8px;
@@ -1150,12 +1573,10 @@ html.dark .action.owa-guide-focus .button,
   transform: translateX(-50%);
   z-index: 32;
   max-width: calc(100vw - 280px);
-  padding: 3px 11px;
-  border-radius: 4px;
-  background: rgba(18, 17, 15, 0.80);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(239, 232, 218, 0.12);
+  padding: 3px 12px;
+  border-radius: 5px;
+  background: rgba(6, 17, 22, 0.88);
+  border: 1px solid rgba(124, 218, 208, 0.18);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1164,47 +1585,47 @@ html.dark .action.owa-guide-focus .button,
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: rgba(239, 232, 218, 0.80);
+  color: rgba(208, 232, 228, 0.78);
   transition: color 180ms ease, border-color 180ms ease;
 }
 
 .owa-ooze-inspect-bar.is-active {
-  color: #f4d386;
-  border-color: rgba(217, 155, 67, 0.34);
+  color: #f6d58a;
+  border-color: rgba(240, 188, 94, 0.38);
   font-weight: 600;
 }
 
-/* Calibrated Zeiss-style Optical Micron Scale Bar on Live Slide */
+/* Calibrated Zeiss-style Optical Micron Scale Bar tucked neatly below Pulse button */
 .owa-scale-bar {
   position: fixed;
   left: 16px;
-  bottom: 42px;
+  bottom: 10px;
   z-index: 32;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
-  gap: 3px;
+  gap: 7px;
   user-select: none;
 }
 
 .owa-scale-label {
   font-family: var(--evo-font-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: rgba(232, 240, 232, 0.84);
-  text-shadow: 0 1px 4px rgba(4, 10, 12, 0.90);
+  color: rgba(214, 238, 234, 0.80);
+  text-shadow: 0 1px 4px rgba(2, 10, 14, 0.92);
   font-variant-numeric: tabular-nums;
 }
 
 .owa-scale-rule {
-  width: 72px;
-  height: 7px;
-  border-left: 1.5px solid rgba(232, 240, 232, 0.80);
-  border-right: 1.5px solid rgba(232, 240, 232, 0.80);
+  width: 64px;
+  height: 6px;
+  border-left: 1.5px solid rgba(214, 238, 234, 0.78);
+  border-right: 1.5px solid rgba(214, 238, 234, 0.78);
   position: relative;
-  filter: drop-shadow(0 1px 3px rgba(4, 10, 12, 0.85));
+  filter: drop-shadow(0 1px 3px rgba(2, 10, 14, 0.85));
 }
 
 .owa-scale-rule::after {
@@ -1215,10 +1636,10 @@ html.dark .action.owa-guide-focus .button,
   top: 50%;
   height: 1.5px;
   margin-top: -0.75px;
-  background: rgba(232, 240, 232, 0.80);
+  background: rgba(214, 238, 234, 0.78);
 }
 
-/* Bottom-Right Camera Zoom Bar (baseline-aligned with Action Dock, zero jitter!) */
+/* Bottom-Right Camera Zoom Bar (baseline-aligned at bottom:36px with Action Dock & Pulse Button!) */
 .owa-ooze-cam-bar {
   position: fixed;
   right: 14px;
@@ -1227,19 +1648,17 @@ html.dark .action.owa-guide-focus .button,
   height: 36px;
   display: inline-flex;
   align-items: stretch;
-  background: rgba(16, 15, 13, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(239, 232, 218, 0.14);
-  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(10, 26, 33, 0.90) 0%, rgba(5, 15, 20, 0.95) 100%);
+  border: 1px solid rgba(124, 218, 208, 0.24);
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 10px 26px rgba(1, 8, 12, 0.48), inset 0 1px 0 var(--evo-specular);
 }
 
 .owa-cam-btn {
   appearance: none;
   height: 100%;
-  min-width: 30px;
+  min-width: 31px;
   padding: 0 8px;
   border: none;
   background: transparent;
@@ -1251,15 +1670,16 @@ html.dark .action.owa-guide-focus .button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 110ms ease;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
 .owa-cam-btn + .owa-cam-btn {
-  border-left: 1px solid rgba(239, 232, 218, 0.11);
+  border-left: 1px solid rgba(124, 218, 208, 0.14);
 }
 
 .owa-cam-btn:hover {
-  background: rgba(239, 232, 218, 0.1);
+  background: rgba(124, 218, 208, 0.14);
+  color: #ffffff;
 }
 
 .owa-cam-btn.is-readout {
@@ -1310,13 +1730,11 @@ body.owa-ooze-fullscreen.owa-ooze-log-open #queueColumn {
   height: auto !important;
   z-index: 42 !important;
   pointer-events: auto !important;
-  background: rgba(16, 15, 13, 0.90) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(239, 232, 218, 0.16) !important;
-  border-radius: 5px !important;
+  background: linear-gradient(180deg, rgba(10, 26, 33, 0.94) 0%, rgba(5, 15, 20, 0.97) 100%) !important;
+  border: 1px solid rgba(124, 218, 208, 0.26) !important;
+  border-radius: 8px !important;
   padding: 10px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  box-shadow: 0 14px 36px rgba(1, 8, 12, 0.58), inset 0 1px 0 var(--evo-specular);
 }
 
 body.owa-ooze-fullscreen #mainColumn {
@@ -1329,7 +1747,7 @@ body.owa-ooze-fullscreen #mainColumn {
   flex: 1 1 100% !important;
 }
 
-/* Guided Onboarding Strip aligned to exact same top:52px baseline as left/right HUD */
+/* Guided Onboarding Strip — Abyssal Bio-Optical Glass with Segmented 5-Step Progress Pips */
 body.owa-ooze-fullscreen #mainColumn > .owa-guide-bar,
 body.owa-ooze-fullscreen .owa-guide-bar {
   position: fixed !important;
@@ -1338,18 +1756,45 @@ body.owa-ooze-fullscreen .owa-guide-bar {
   transform: translateX(-50%) !important;
   z-index: 33 !important;
   margin: 0 !important;
-  width: min(604px, calc(100vw - 624px)) !important;
-  min-width: 300px !important;
-  padding: 11px 16px !important;
-  gap: 16px !important;
-  background: rgba(16, 15, 13, 0.88) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(239, 232, 218, 0.16) !important;
+  width: min(518px, calc(100vw - 740px)) !important;
+  min-width: 296px !important;
+  padding: 9px 14px !important;
+  gap: 12px !important;
+  background: linear-gradient(180deg, rgba(10, 26, 33, 0.90) 0%, rgba(5, 15, 20, 0.95) 100%) !important;
+  border: 1px solid rgba(114, 212, 202, 0.24) !important;
   border-left: 3px solid var(--evo-sage) !important;
-  border-radius: 5px !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  border-radius: 8px !important;
+  box-shadow: 0 12px 30px rgba(1, 8, 12, 0.46), inset 0 1px 0 var(--evo-specular);
   pointer-events: auto !important;
+}
+
+.owa-guide-head-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.owa-guide-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.owa-guide-pip {
+  width: 12px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(124, 218, 208, 0.18);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.owa-guide-pip.is-done {
+  background: var(--evo-sage);
+}
+
+.owa-guide-pip.is-cur {
+  background: var(--evo-amber);
+  box-shadow: 0 0 8px rgba(240, 188, 94, 0.72);
 }
 
 body.owa-ooze-fullscreen .owa-guide-left {
@@ -1357,19 +1802,22 @@ body.owa-ooze-fullscreen .owa-guide-left {
 }
 
 body.owa-ooze-fullscreen .owa-guide-step {
-  font-size: 10.5px !important;
+  font-size: 10px !important;
   line-height: 1.2 !important;
 }
 
 body.owa-ooze-fullscreen .owa-guide-text {
-  font-size: 12.5px !important;
-  line-height: 1.42 !important;
+  font-size: 12.25px !important;
+  line-height: 1.38 !important;
 }
 
 body.owa-ooze-fullscreen .owa-guide-progress {
   padding: 5px 10px !important;
-  font-size: 11.5px !important;
+  font-size: 11px !important;
   white-space: nowrap !important;
+  border-radius: 5px !important;
+  background: rgba(4, 14, 19, 0.75) !important;
+  border: 1px solid rgba(124, 218, 208, 0.22) !important;
 }
 
 /* Hide redundant Evolve/Settings tab strip in full-screen ooze mode */
@@ -1389,7 +1837,7 @@ body.owa-ooze-fullscreen #mainColumn > div:not(.owa-guide-bar) {
   min-height: 0 !important;
 }
 
-/* Floating Bottom-Center Action Dock — rock-solid symmetric 8px padding, zero top gap, zero double-border! */
+/* Floating Bottom-Center Action Dock — Abyssal Darkfield Obsidian-Teal Glass + Compact Wide Layout */
 body.owa-ooze-fullscreen #mainColumn #evolution {
   position: fixed !important;
   top: auto !important;
@@ -1406,16 +1854,25 @@ body.owa-ooze-fullscreen #mainColumn #evolution {
   justify-content: center !important;
   align-items: center !important;
   gap: 6px !important;
-  max-width: min(676px, calc(100vw - 280px)) !important;
+  max-width: min(760px, calc(100vw - 348px)) !important;
   width: max-content !important;
-  padding: 7px 8px !important;
+  padding: 8px 9px !important;
   margin: 0 !important;
-  background: rgba(16, 15, 13, 0.86) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(239, 232, 218, 0.14) !important;
-  border-radius: 6px !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48) !important;
+  background: linear-gradient(180deg, rgba(9, 25, 32, 0.90) 0%, rgba(5, 15, 20, 0.95) 100%) !important;
+  border: 1px solid rgba(114, 212, 202, 0.26) !important;
+  border-radius: 9px !important;
+  box-shadow: 0 14px 36px rgba(1, 8, 12, 0.56), inset 0 1px 0 var(--evo-specular) !important;
+}
+
+/* Full-width sleek Bio-Evolution Sentience Bar docked cleanly at the bottom row of #evolution */
+body.owa-ooze-fullscreen #mainColumn #evolution .evolving {
+  flex: 1 0 100% !important;
+  order: 95 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 24px !important;
+  margin: 2px 0 0 0 !important;
+  padding: 0 !important;
 }
 
 body.owa-ooze-fullscreen #mainColumn #evolution .action {
@@ -1424,80 +1881,84 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action {
   margin: 0 !important;
   padding: 0 !important;
   width: auto !important;
-  min-width: 126px !important;
+  min-width: 118px !important;
   flex: 0 0 auto !important;
 }
 
-/* Strip Evolve's legacy .375rem top/right button margin that caused the hollow top gap! */
+/* Sleek Darkfield Glass Tile Action Buttons */
 body.owa-ooze-fullscreen #mainColumn #evolution .action a.button,
 body.owa-ooze-fullscreen #mainColumn #evolution .action .button {
   margin: 0 !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  padding: 0 15px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  padding: 0 13px !important;
   width: 100% !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 7px !important;
+  gap: 6px !important;
   white-space: nowrap !important;
-  font-size: 13px !important;
+  font-size: 12.75px !important;
   font-weight: 600 !important;
   line-height: 1 !important;
-  border-radius: 4px !important;
-  background-color: rgba(43, 39, 34, 0.92) !important;
-  border: 1px solid rgba(239, 232, 218, 0.10) !important;
+  border-radius: 5px !important;
+  background: linear-gradient(180deg, rgba(22, 48, 58, 0.86) 0%, rgba(13, 31, 39, 0.94) 100%) !important;
+  border: 1px solid rgba(124, 218, 208, 0.18) !important;
   color: var(--evo-ink) !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 rgba(164, 242, 234, 0.10) !important;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease, box-shadow 120ms ease !important;
 }
 
 body.owa-ooze-fullscreen #mainColumn #evolution .action:not(.cna) a.button:hover,
 body.owa-ooze-fullscreen #mainColumn #evolution .action:not(.cna) .button:hover {
-  background-color: rgba(58, 53, 46, 0.98) !important;
-  border-color: var(--evo-sage) !important;
+  background: linear-gradient(180deg, rgba(32, 68, 80, 0.94) 0%, rgba(19, 44, 54, 0.98) 100%) !important;
+  border-color: var(--evo-cyan) !important;
   color: #ffffff !important;
+  box-shadow: 0 0 14px rgba(98, 216, 208, 0.22), inset 0 1px 0 rgba(190, 250, 244, 0.18) !important;
 }
 
-/* Calm, crisp guided-step accent (no blurry halo bleeding into neighbors!) */
+/* Calm, crisp guided-step accent */
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-guide-focus:not(.cna) a.button,
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-guide-focus:not(.cna) .button {
-  background-color: rgba(68, 137, 89, 0.24) !important;
-  border-color: #64b87d !important;
+  background: linear-gradient(180deg, rgba(34, 120, 92, 0.42) 0%, rgba(20, 78, 62, 0.56) 100%) !important;
+  border-color: #66e4a8 !important;
   color: #ffffff !important;
-  box-shadow: none !important;
+  box-shadow: 0 0 14px rgba(84, 224, 162, 0.26), inset 0 1px 0 rgba(186, 255, 222, 0.22) !important;
   animation: none !important;
 }
 
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-guide-focus:not(.cna) a.button:hover,
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-guide-focus:not(.cna) .button:hover {
-  background-color: rgba(68, 137, 89, 0.36) !important;
-  border-color: #7ee09c !important;
+  background: linear-gradient(180deg, rgba(42, 146, 110, 0.54) 0%, rgba(26, 98, 76, 0.68) 100%) !important;
+  border-color: #8cf6c4 !important;
 }
 
-/* Unaffordable state: quiet, consistent, zero layout shift */
+/* Unaffordable state: quiet translucent slate, zero layout shift */
 body.owa-ooze-fullscreen #mainColumn #evolution .action.cna a.button,
 body.owa-ooze-fullscreen #mainColumn #evolution .action.cna .button,
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-capped a.button,
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-recharging a.button {
-  background-color: rgba(25, 23, 20, 0.72) !important;
-  border-color: rgba(239, 232, 218, 0.06) !important;
+  background: rgba(9, 22, 28, 0.64) !important;
+  border-color: rgba(124, 218, 208, 0.08) !important;
+  box-shadow: none !important;
   opacity: 0.56 !important;
 }
 
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-capped a.button {
-  border-color: rgba(217, 155, 67, 0.38) !important;
-  color: #f0be62 !important;
+  border-color: rgba(240, 188, 94, 0.42) !important;
+  color: #f4c56a !important;
+  opacity: 0.78 !important;
 }
 
 body.owa-ooze-fullscreen #mainColumn #evolution .action.owa-rna-recharging a.button {
-  border-color: rgba(107, 199, 164, 0.24) !important;
-  color: #82cfb2 !important;
+  border-color: rgba(98, 216, 208, 0.30) !important;
+  color: #82e0d4 !important;
 }
 
-/* Exceeds storage capacity (need Membrane): legible warm terracotta instead of dark red */
+/* Exceeds storage capacity (need Membrane): legible coral */
 body.owa-ooze-fullscreen #mainColumn #evolution .action.cnam .aTitle {
-  color: #e07d65 !important;
+  color: #f08972 !important;
 }
 
 body.owa-ooze-fullscreen #mainColumn #evolution .action .aTitle {
@@ -1505,7 +1966,7 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action .aTitle {
   white-space: nowrap !important;
 }
 
-/* Inline tabular amber count badge (replaces legacy dark-teal corner sticker!) */
+/* Inline tabular amber count badge */
 body.owa-ooze-fullscreen #mainColumn #evolution .action a.button span.count,
 body.owa-ooze-fullscreen #mainColumn #evolution .action .button span.count {
   position: static !important;
@@ -1518,20 +1979,34 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action .button span.count {
   min-width: 18px !important;
   padding: 0 5px !important;
   margin: 0 !important;
-  border: none !important;
-  border-radius: 3px !important;
-  background: rgba(217, 155, 67, 0.16) !important;
-  color: #f0be62 !important;
+  border: 1px solid rgba(240, 188, 94, 0.24) !important;
+  border-radius: 4px !important;
+  background: rgba(240, 188, 94, 0.14) !important;
+  color: #f6ca70 !important;
   font-family: var(--evo-font-mono) !important;
-  font-size: 10.5px !important;
+  font-size: 10px !important;
   font-weight: 700 !important;
   line-height: 1 !important;
   font-variant-numeric: tabular-nums !important;
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1320px) {
+  .owa-hud-mag-pill {
+    display: none;
+  }
+  body.owa-ooze-fullscreen #mainColumn > .owa-guide-bar,
+  body.owa-ooze-fullscreen .owa-guide-bar {
+    width: min(500px, calc(100vw - 540px)) !important;
+  }
+}
+
+@media (max-width: 960px) {
   body.owa-ooze-fullscreen .owa-guide-bar {
     display: none !important;
+  }
+  .owa-event-banner {
+    top: 52px;
+    max-width: calc(100vw - 480px);
   }
 }
 
@@ -1539,7 +2014,7 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action .button span.count {
   .owa-ooze-hud-top-left {
     top: 48px;
     left: 12px;
-    width: 214px;
+    width: 226px;
   }
   .owa-ooze-hud-top-right {
     top: 48px;
@@ -1555,7 +2030,10 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action .button span.count {
   body.owa-ooze-fullscreen #mainColumn > .owa-guide-bar,
   body.owa-ooze-fullscreen .owa-guide-bar {
     top: 48px !important;
-    padding: 9px 14px !important;
+    padding: 8px 13px !important;
+  }
+  .owa-event-banner {
+    top: 128px;
   }
   body.owa-ooze-fullscreen #mainColumn #evolution {
     bottom: 32px !important;
@@ -1563,23 +2041,26 @@ body.owa-ooze-fullscreen #mainColumn #evolution .action .button span.count {
     gap: 5px !important;
   }
   body.owa-ooze-fullscreen #mainColumn #evolution .action {
-    min-width: 112px !important;
+    min-width: 108px !important;
   }
   body.owa-ooze-fullscreen #mainColumn #evolution .action a.button,
   body.owa-ooze-fullscreen #mainColumn #evolution .action .button {
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
-    padding: 0 12px !important;
-    font-size: 12.5px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    padding: 0 11px !important;
+    font-size: 12px !important;
   }
-  .owa-ooze-cam-bar {
+  .owa-ooze-cam-bar,
+  .owa-pulse-dock {
     bottom: 32px;
-    right: 12px;
-    height: 34px;
+  }
+  .owa-ooze-cam-bar,
+  .owa-pulse-btn {
+    height: 32px;
   }
   .owa-ooze-inspect-bar {
-    bottom: 9px;
+    bottom: 7px;
   }
 }
 
@@ -1589,20 +2070,153 @@ body.owa-ooze-fullscreen .popper {
   pointer-events: none !important;
 }
 
+/* Evolutionary Fork / Adaptive Mutation Draft Modal */
+.owa-mut-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9400;
+  background: rgba(2, 10, 14, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.owa-mut-backdrop.is-open {
+  display: flex;
+}
+
+.owa-mut-sheet {
+  width: min(760px, 100%);
+  background: linear-gradient(180deg, rgba(11, 29, 36, 0.96) 0%, rgba(6, 17, 23, 0.98) 100%);
+  border: 1px solid rgba(114, 218, 206, 0.34);
+  border-radius: 10px;
+  padding: 22px 24px 20px;
+  box-shadow: 0 26px 70px rgba(1, 7, 11, 0.76), inset 0 1px 0 var(--evo-specular);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.owa-mut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 740px) {
+  .owa-mut-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.owa-mut-card {
+  appearance: none;
+  text-align: left;
+  padding: 14px 14px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(124, 218, 208, 0.22);
+  background: linear-gradient(180deg, rgba(18, 42, 52, 0.72) 0%, rgba(10, 25, 32, 0.88) 100%);
+  box-shadow: inset 0 1px 0 rgba(164, 244, 236, 0.10);
+  color: var(--evo-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.owa-mut-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--evo-cyan);
+  background: linear-gradient(180deg, rgba(24, 58, 70, 0.88) 0%, rgba(13, 34, 43, 0.95) 100%);
+  box-shadow: 0 12px 28px rgba(1, 10, 14, 0.50), 0 0 18px rgba(98, 216, 208, 0.22);
+}
+
+.owa-mut-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.owa-mut-tag {
+  font-family: var(--evo-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--evo-amber);
+}
+
+.owa-mut-key {
+  font-family: var(--evo-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(124, 218, 208, 0.14);
+  border: 1px solid rgba(124, 218, 208, 0.26);
+  color: var(--evo-cyan);
+}
+
+.owa-mut-name {
+  font-family: var(--evo-font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #f4fcf9;
+  line-height: 1.15;
+}
+
+.owa-mut-desc {
+  font-family: var(--evo-font-body);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--evo-muted);
+  flex: 1;
+}
+
+.owa-mut-effect {
+  margin-top: 4px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(124, 218, 208, 0.12);
+  font-family: var(--evo-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #78efb6;
+}
+
+.owa-mut-owned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owa-mut-owned-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: rgba(14, 34, 42, 0.65);
+  border: 1px solid rgba(124, 218, 208, 0.16);
+}
+
 /* Floating Click-to-Inspect Biological Details Popover */
 .owa-bio-popover {
   position: fixed;
   z-index: 55;
   width: 292px;
   max-width: calc(100vw - 32px);
-  background: rgba(16, 15, 13, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(239, 232, 218, 0.18);
+  background: linear-gradient(180deg, rgba(10, 27, 34, 0.96) 0%, rgba(5, 15, 21, 0.98) 100%);
+  border: 1px solid rgba(124, 218, 208, 0.28);
   border-top: 2px solid var(--evo-sage);
-  border-radius: 5px;
+  border-radius: 8px;
   padding: 12px 14px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+  box-shadow: 0 16px 40px rgba(1, 8, 12, 0.66), inset 0 1px 0 var(--evo-specular);
   color: var(--evo-ink);
   pointer-events: auto;
   opacity: 0;
@@ -1749,11 +2363,9 @@ body.owa-ooze-fullscreen .popper {
   align-items: center;
   gap: 5px;
   padding: 2px 8px 2px 6px;
-  border-radius: 3px;
-  background: rgba(14, 18, 17, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(112, 206, 152, 0.34);
+  border-radius: 4px;
+  background: rgba(8, 20, 25, 0.92);
+  border: 1px solid rgba(112, 206, 152, 0.36);
   color: rgba(236, 245, 236, 0.94);
   font-family: var(--evo-font-mono);
   font-size: 9.5px;
@@ -1782,4 +2394,24 @@ body.owa-ooze-fullscreen .popper {
 .owa-bio-callout.is-amber .owa-callout-tick {
   background: #f0b854;
   box-shadow: 0 0 6px rgba(240, 184, 84, 0.75);
+}
+
+.owa-bio-callout.is-cyan {
+  border-color: rgba(98, 216, 208, 0.50);
+  color: rgba(206, 252, 248, 0.96);
+}
+
+.owa-bio-callout.is-cyan .owa-callout-tick {
+  background: #62d8cf;
+  box-shadow: 0 0 6px rgba(98, 216, 208, 0.85);
+}
+
+.owa-bio-callout.is-crimson {
+  border-color: rgba(240, 96, 107, 0.56);
+  color: rgba(255, 214, 218, 0.96);
+}
+
+.owa-bio-callout.is-crimson .owa-callout-tick {
+  background: #f0606b;
+  box-shadow: 0 0 6px rgba(240, 96, 107, 0.85);
 }

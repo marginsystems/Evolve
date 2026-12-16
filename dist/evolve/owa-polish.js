@@ -221,6 +221,42 @@
         playTone(165, 0.095, "sine", 0.28, 112, 0);
         break;
       }
+      case "pulse_wave": {
+        playNoise(0.45, 520, 1.3, 0.16, "bandpass", 0);
+        playTone(196.0, 0.48, "sine", 0.36, 392.0, 0);
+        playTone(293.66, 0.42, "triangle", 0.24, 587.33, 0.05);
+        playTone(440.0, 0.50, "sine", 0.28, 659.25, 0.11);
+        break;
+      }
+      case "phage_lyse": {
+        playNoise(0.08, 1900, 3.0, 0.14, "bandpass", 0);
+        playTone(587.33, 0.11, "triangle", 0.30, 880.0, 0);
+        playTone(783.99, 0.16, "sine", 0.28, 1046.5, 0.04);
+        break;
+      }
+      case "phage_warn": {
+        playTone(220.0, 0.14, "sawtooth", 0.12, 164.81, 0);
+        playTone(196.0, 0.16, "sine", 0.18, 146.83, 0.09);
+        break;
+      }
+      case "plasmid_get": {
+        const notes = [440.0, 554.37, 659.25, 880.0];
+        notes.forEach((n, idx) => playTone(n, 0.24, "sine", 0.26, null, idx * 0.055));
+        break;
+      }
+      case "bloom_start": {
+        playNoise(0.30, 620, 1.5, 0.11, "bandpass", 0);
+        playTone(261.63, 0.32, "sine", 0.24, 329.63, 0);
+        playTone(392.0, 0.36, "triangle", 0.20, 493.88, 0.07);
+        break;
+      }
+      case "mutation_pick": {
+        playTone(329.63, 0.22, "sine", 0.30, null, 0);
+        playTone(493.88, 0.26, "triangle", 0.26, null, 0.06);
+        playTone(659.25, 0.38, "sine", 0.30, null, 0.13);
+        playTone(987.77, 0.42, "sine", 0.18, null, 0.20);
+        break;
+      }
       default:
         playUi();
     }
@@ -285,6 +321,27 @@
     const techLevel = g.tech?.high_tech || 0;
     if (techLevel >= 4) return { label: "Industrial", checkpoint: "industrial" };
     return { label: "Civilization", checkpoint: "civilization" };
+  };
+
+  let bonusEvoScore = 0;
+  try {
+    const rawTwists = localStorage.getItem("owa_evolve_twists_v1");
+    if (rawTwists) {
+      const parsed = JSON.parse(rawTwists);
+      if (parsed && typeof parsed.bonusEvo === "number" && Number.isFinite(parsed.bonusEvo)) {
+        bonusEvoScore = Math.max(0, Math.round(parsed.bonusEvo));
+      }
+    }
+  } catch {
+    bonusEvoScore = 0;
+  }
+
+  window.__owaSetBonusEvo = (val) => {
+    const next = Math.max(0, Math.round(Number(val) || 0));
+    if (next !== bonusEvoScore) {
+      bonusEvoScore = next;
+      syncAll();
+    }
   };
 
   const computeStats = (g) => {
@@ -353,7 +410,8 @@
       interCount * 300 +
       techCount * 65 +
       achievements * 400 +
-      resets * 2000;
+      resets * 2000 +
+      bonusEvoScore;
 
     const eraInfo = getEraInfo(g);
     const hasProgress = score > 0 || (g.stats?.days || 0) > 0;
@@ -407,6 +465,7 @@
   /* ---------- Live Real-Color DIC Optical Microscopy Canvas on Title Screen ---------- */
   let canvasRaf = null;
   let titleVisible = true;
+  window.__owaTitleVisible = true;
 
   const startTitleCanvas = (canvas) => {
     const ctx = canvas.getContext("2d");
@@ -604,6 +663,7 @@
     }
 
     titleVisible = true;
+    window.__owaTitleVisible = true;
     titleOverlay.classList.remove("is-hidden");
     const canvas = titleOverlay.querySelector("#owa-title-canvas");
     if (canvas && !canvasRaf) startTitleCanvas(canvas);
@@ -614,6 +674,7 @@
     ensureAudio();
     playMilestone();
     titleVisible = false;
+    window.__owaTitleVisible = false;
     titleOverlay.classList.add("is-hidden");
     syncAll();
   };
@@ -689,9 +750,10 @@
         <div class="owa-modal-list">
           <div class="owa-modal-row"><span><strong>1. Primordial Spark</strong> — Click <em>RNA</em> to gather strands, then fold them into <em>DNA</em>.</span><span class="mono">0 → 10 RNA</span></div>
           <div class="owa-modal-row"><span><strong>2. Automate Growth</strong> — Build <em>Membranes</em> for capacity, <em>Organelles</em> for auto-RNA, and <em>Nuclei</em> for auto-DNA.</span><span class="mono">AUTO / SEC</span></div>
-          <div class="owa-modal-row"><span><strong>3. Choose Your Kingdom</strong> — Evolve <em>Eukaryotic Cells</em>, <em>Mitochondria</em>, and <em>Sexual Reproduction</em> to branch into Animal, Plant, or Fungal species.</span><span class="mono">SENTIENCE</span></div>
-          <div class="owa-modal-row"><span><strong>4. Found a Civilization</strong> — Once sentient, unlock Buildings, Jobs, Research, Government, and eventually Space Exploration.</span><span class="mono">ENDLESS</span></div>
-          <div class="owa-modal-row"><span><strong>Shortcuts</strong> — Hover any button to see costs &amp; effects. Press <em>M</em> to mute audio or <em>?</em> for this guide.</span><span class="mono">M · ? · ESC</span></div>
+          <div class="owa-modal-row"><span><strong>3. Benthic Twists &amp; Mutations</strong> — Click golden blooms, lyse crimson <em>Bacteriophages</em> for bonus DNA, grab rare <em>Ancient Plasmids</em> to draft adaptive mutations, and trigger <em>Metabolic Pulse</em> (Space).</span><span class="mono">SPACE · 1-3</span></div>
+          <div class="owa-modal-row"><span><strong>4. Choose Your Kingdom</strong> — Evolve <em>Eukaryotic Cells</em>, <em>Mitochondria</em>, and <em>Sexual Reproduction</em> to branch into Animal, Plant, or Fungal species and reach Sentience.</span><span class="mono">SENTIENCE</span></div>
+          <div class="owa-modal-row"><span><strong>5. Found a Civilization</strong> — Once sentient, unlock Buildings, Jobs, Research, Government, and eventually Space Exploration.</span><span class="mono">ENDLESS</span></div>
+          <div class="owa-modal-row"><span><strong>Shortcuts</strong> — Hover any button for costs &amp; effects. Press <em>Space</em> for Pulse, <em>M</em> to mute, or <em>?</em> for this guide.</span><span class="mono">M · ? · ESC</span></div>
         </div>
         <div class="owa-modal-actions">
           <button class="owa-btn-secondary" type="button" id="owa-g-showbar">Show Step Tracker</button>
@@ -841,7 +903,16 @@
     bar.id = "owa-guide-bar";
     bar.innerHTML = `
       <div class="owa-guide-left">
-        <div class="owa-guide-step" id="owa-g-step">STEP 1 OF 5 · PRIMORDIAL SPARK</div>
+        <div class="owa-guide-head-row">
+          <div class="owa-guide-step" id="owa-g-step">STEP 1 OF 5 · PRIMORDIAL SPARK</div>
+          <div class="owa-guide-pips" id="owa-g-pips" aria-hidden="true">
+            <span class="owa-guide-pip is-cur"></span>
+            <span class="owa-guide-pip"></span>
+            <span class="owa-guide-pip"></span>
+            <span class="owa-guide-pip"></span>
+            <span class="owa-guide-pip"></span>
+          </div>
+        </div>
         <div class="owa-guide-text" id="owa-g-text">Click <strong>RNA</strong> twice to synthesize your first genetic strands and unlock DNA.</div>
       </div>
       <div class="owa-guide-right">
@@ -959,20 +1030,58 @@
     if (lastGuideStep !== -1 && stepNum > lastGuideStep) {
       playMilestone();
     }
+    const stepChanged = stepNum !== lastGuideStep;
     lastGuideStep = stepNum;
 
     const sEl = bar.querySelector("#owa-g-step");
     const tEl = bar.querySelector("#owa-g-text");
     const pEl = bar.querySelector("#owa-g-prog");
-    if (sEl) sEl.textContent = stepTitle;
+    if (sEl && sEl.textContent !== stepTitle) sEl.textContent = stepTitle;
     if (tEl && tEl.innerHTML !== stepHtml) tEl.innerHTML = stepHtml;
-    if (pEl) pEl.textContent = prog;
+    if (pEl && pEl.textContent !== prog) pEl.textContent = prog;
+    if (stepChanged) {
+      const pips = bar.querySelectorAll("#owa-g-pips .owa-guide-pip");
+      pips.forEach((pip, idx) => {
+        pip.classList.toggle("is-done", idx + 1 < stepNum);
+        pip.classList.toggle("is-cur", idx + 1 === stepNum);
+      });
+    }
 
     if (!titleVisible) {
       setGuideFocus(targetSel);
     } else {
       clearGuideFocus();
     }
+  };
+
+  /* Sync Evolve's native .evolving progress bar with crisp stage label & ready state */
+  const EVO_PHASE_NAMES = [
+    [100, "SENTIENCE READY · 100%"],
+    [80, "LINEAGE MATURING"],
+    [60, "BODY PLAN FORMING"],
+    [40, "MULTICELLULARITY"],
+    [20, "KINGDOM BRANCHING"],
+    [0, "EVOLVING TO SENTIENCE"],
+  ];
+
+  let lastEvoFinal = -1;
+  const syncEvolvingBar = (g) => {
+    const evoEl = document.querySelector("#evolution .evolving");
+    if (!evoEl) return;
+    const progEl = evoEl.querySelector("progress");
+    const rawVal = g?.evolution?.final ?? (progEl ? Number(progEl.getAttribute("value")) || 0 : 0);
+    const pct = Math.max(0, Math.min(100, Math.round(rawVal)));
+    const phase = EVO_PHASE_NAMES.find(([thresh]) => pct >= thresh)?.[1] || "EVOLVING";
+    const label = pct >= 100 ? phase : `EVOLVING · ${pct}% · ${phase}`;
+    if (evoEl.getAttribute("data-evo-label") !== label) {
+      evoEl.setAttribute("data-evo-label", label);
+    }
+    evoEl.classList.toggle("is-ready", pct >= 100);
+    if (lastEvoFinal !== -1 && pct > lastEvoFinal) {
+      playMilestone();
+      window.__owaOoze3D?.onEvoFinalAdvance?.(pct);
+    }
+    lastEvoFinal = pct;
   };
 
   /* ---------- Interactive Audio & Keyboard Wiring ---------- */
@@ -1051,6 +1160,11 @@
         playUi();
         openGuideModal();
       } else if (e.key === "Escape") {
+        if (window.__owaOoze3D?.isMutationModalOpen?.()) {
+          e.preventDefault();
+          window.__owaOoze3D.closeMutationModal();
+          return;
+        }
         e.preventDefault();
         playUi();
         openTitleScreen();
@@ -1062,7 +1176,10 @@
     const g = getState();
     const stats = computeStats(g);
     if (scoreBtnEl) {
-      scoreBtnEl.textContent = stats.score.toLocaleString();
+      const nextScoreText = stats.score.toLocaleString();
+      if (scoreBtnEl.textContent !== nextScoreText) {
+        scoreBtnEl.textContent = nextScoreText;
+      }
     }
     if (lastEraCheckpoint && stats.checkpoint !== lastEraCheckpoint) {
       playMilestone();
@@ -1070,6 +1187,7 @@
     lastEraCheckpoint = stats.checkpoint;
     reportOwa(stats);
     updateGuide(g);
+    syncEvolvingBar(g);
   };
 
   /* ---------- Boot & Mount ---------- */
