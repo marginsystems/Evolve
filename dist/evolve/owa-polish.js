@@ -269,6 +269,7 @@
   const SVG_FS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
   const SVG_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
   const SVG_HOME = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>`;
+  const SVG_BACK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
 
   const toggleFullscreen = () => {
     try {
@@ -826,7 +827,7 @@
 
       <div class="owa-title-footer">
         <span>Created by Demagorddon · Open Web Arcade Edition</span>
-        <span>Press Enter to Start · M to Mute</span>
+        <span class="owa-keys-only">Press Enter to Start · M to Mute</span>
       </div>
     `;
     document.body.appendChild(el);
@@ -891,6 +892,51 @@
       openTitleScreen();
     });
     cluster.querySelector("#owa-fs-btn")?.addEventListener("click", toggleFullscreen);
+  };
+
+  /* ---------- Phones: the game and its stores in one page that scrolls ---------- */
+  // Evolve stands in three columns side by side. On a phone they would lie below each other in a page that
+  // cannot scroll, out of reach. There one column shows at a time, and this strip switches between them.
+  const phoneView = (view) => {
+    const stores = view === "stores";
+    document.body.classList.toggle("owa-view-stores", stores);
+    document.querySelectorAll("#owa-phone-nav [data-owa-view]").forEach((b) => {
+      b.setAttribute("aria-pressed", String((b.dataset.owaView === "stores") === stores));
+    });
+    document.getElementById("main")?.scrollTo({ top: 0 });
+  };
+
+  const injectPhoneNav = () => {
+    const main = document.getElementById("main");
+    if (!main || document.getElementById("owa-phone-nav")) return;
+    const nav = document.createElement("nav");
+    nav.className = "owa-phone-nav";
+    nav.id = "owa-phone-nav";
+    nav.setAttribute("aria-label", "Parts of the game");
+    nav.innerHTML = `
+      <button class="owa-bar-btn" type="button" id="owa-phone-back">${SVG_BACK}<b>Microscope</b></button>
+      <div class="owa-phone-views">
+        <i class="owa-phone-thumb" aria-hidden="true"></i>
+        <button type="button" data-owa-view="game" aria-pressed="true">Game</button>
+        <button type="button" data-owa-view="stores" aria-pressed="false">Resources</button>
+      </div>
+    `;
+    main.prepend(nav);
+    nav.querySelector("#owa-phone-back").addEventListener("click", () => {
+      playUi();
+      phoneView("game");
+      // The first tab is the primordial soup. Opening it brings the microscope back.
+      document.querySelector("#mainColumn .tabs li a")?.click();
+    });
+    nav.querySelectorAll("[data-owa-view]").forEach((b) =>
+      b.addEventListener("click", () => {
+        playUi();
+        phoneView(b.dataset.owaView);
+      })
+    );
+    document.addEventListener("click", (e) => {
+      if (e.target instanceof Element && e.target.closest("#owa-hud-settings-btn")) phoneView("game");
+    });
   };
 
   const ensureGuideBar = () => {
@@ -1186,6 +1232,9 @@
     }
     lastEraCheckpoint = stats.checkpoint;
     reportOwa(stats);
+    // The soup has a microscope to go back to; the years only count from the first settlement on.
+    document.body.classList.toggle("owa-in-soup", (g?.race?.species || "protoplasm") === "protoplasm");
+    document.body.classList.toggle("owa-has-calendar", Boolean(g?.city?.calendar?.day));
     updateGuide(g);
     syncEvolvingBar(g);
   };
@@ -1201,6 +1250,7 @@
       }
 
       injectTopBarControls();
+      injectPhoneNav();
       buildTitleOverlay();
       wireEvents();
       syncAll();

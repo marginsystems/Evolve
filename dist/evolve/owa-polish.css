@@ -997,7 +997,7 @@ html.dark .action.owa-guide-focus .button,
 
 @media (max-width: 760px) {
   #topBar.topBar {
-    padding-left: 118px !important;
+    padding: 0 12px !important;
   }
   .owa-title-overlay {
     padding: 16px 20px;
@@ -2414,4 +2414,246 @@ body.owa-ooze-fullscreen .popper {
 .owa-bio-callout.is-crimson .owa-callout-tick {
   background: #f0606b;
   box-shadow: 0 0 6px rgba(240, 96, 107, 0.85);
+}
+
+/* ---------- Phones: every column in reach, one page that scrolls ---------- */
+.owa-phone-nav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --owa-bar: 40px;
+    --owa-spring: linear(0, 0.18 8%, 0.62 22%, 0.93 38%, 1.03 50%, 1.03 60%, 1 78%, 1);
+  }
+  .owa-keys-only,
+  #owa-fs-btn,
+  #owa-t-fs {
+    display: none !important;
+  }
+
+  /* From the first settlement on, year, day and weather get a row of their own. */
+  body.owa-has-calendar {
+    --owa-bar: 66px;
+  }
+  body.owa-has-calendar #topBar.topBar {
+    height: var(--owa-bar) !important;
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 2px;
+  }
+  body.owa-has-calendar #topBar .calendar {
+    order: 3;
+    flex: 1 0 100%;
+    text-align: left;
+  }
+  body:not(.owa-has-calendar) #topBar .calendar {
+    display: none;
+  }
+
+  /* The page itself scrolls, nothing inside it does. */
+  body:not(.owa-ooze-fullscreen) #main.main {
+    height: calc(100vh - var(--owa-bar)) !important;
+    height: calc(100dvh - var(--owa-bar)) !important;
+    overflow: hidden auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  body:not(.owa-ooze-fullscreen) #main > .columns {
+    display: block !important;
+    height: auto !important;
+  }
+  body:not(.owa-ooze-fullscreen) #main > .columns > .column {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:not(.owa-ooze-fullscreen) #mainColumn {
+    display: block !important;
+    padding: 10px 12px 28px !important;
+  }
+  body:not(.owa-ooze-fullscreen) .leftColumn {
+    border-right: 0 !important;
+    padding: 10px 12px 28px !important;
+  }
+  body:not(.owa-ooze-fullscreen) #resources {
+    overflow: visible !important;
+  }
+  body:not(.owa-ooze-fullscreen):not(.owa-view-stores) .leftColumn,
+  body:not(.owa-ooze-fullscreen):not(.owa-view-stores) #queueColumn,
+  body:not(.owa-ooze-fullscreen).owa-view-stores #mainColumn {
+    display: none !important;
+  }
+  body:not(.owa-ooze-fullscreen) #mainColumn,
+  body:not(.owa-ooze-fullscreen).owa-view-stores .leftColumn,
+  body:not(.owa-ooze-fullscreen).owa-view-stores #queueColumn {
+    animation: owa-view-in 420ms var(--owa-spring) both;
+  }
+  @keyframes owa-view-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  /* Tabs that do not fit are pushed along with a finger. */
+  body:not(.owa-ooze-fullscreen) #mainColumn .tabs {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+  }
+  body:not(.owa-ooze-fullscreen) #mainColumn .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  body:not(.owa-ooze-fullscreen) .owa-phone-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    padding: 8px 12px;
+    background: rgba(7, 17, 22, 0.94);
+    animation: owa-view-in 420ms var(--owa-spring) both;
+  }
+  body:not(.owa-in-soup) #owa-phone-back {
+    display: none;
+  }
+  #owa-phone-back {
+    height: 32px;
+    padding: 0 12px 0 8px;
+  }
+  #owa-phone-back b {
+    font-weight: 500;
+  }
+  .owa-phone-views {
+    position: relative;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 32px;
+    border-radius: 6px;
+    background: rgba(16, 36, 44, 0.72);
+  }
+  .owa-phone-views button {
+    appearance: none;
+    position: relative;
+    border: 0;
+    background: none;
+    color: var(--evo-muted);
+    font-family: var(--evo-font-body);
+    font-size: 13px;
+    font-weight: 600;
+    transition: color 240ms ease;
+  }
+  .owa-phone-views button[aria-pressed="true"] {
+    color: var(--evo-ink);
+  }
+  .owa-phone-thumb {
+    position: absolute;
+    inset: 2px 50% 2px 2px;
+    border-radius: 5px;
+    background: var(--evo-sage-fill);
+    transition: transform 420ms var(--owa-spring);
+  }
+  body.owa-view-stores .owa-phone-thumb {
+    transform: translateX(calc(100% + 0px));
+  }
+
+  /* ---------- The microscope ---------- */
+  .owa-ooze-hud-top-left {
+    top: 48px;
+    left: 10px;
+    width: 222px;
+  }
+  .owa-ooze-hud-top-right {
+    top: 48px;
+    right: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 136px;
+  }
+  /* A mutation waits below the other two, or it would cover the numbers. */
+  .owa-ooze-hud-top-right .owa-mut-pill,
+  .owa-ooze-hud-top-right #owa-hud-mut-btn {
+    order: 3;
+  }
+  .owa-hud-pill-btn {
+    height: 32px;
+  }
+  /* The next step stands above what it is about, across the whole width. */
+  .owa-guide-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .owa-guide-left {
+    flex: 1 0 100%;
+  }
+  .owa-guide-right {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .owa-event-banner,
+  .owa-event-banner.is-top {
+    top: 236px;
+    left: 10px;
+    right: 10px;
+    min-width: 0;
+    max-width: none;
+    transform: translateY(-8px);
+  }
+  .owa-event-banner.is-open {
+    transform: none;
+  }
+  body.owa-ooze-fullscreen.owa-ooze-log-open #queueColumn {
+    top: 88px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+  }
+  .owa-ooze-inspect-bar {
+    display: none !important;
+  }
+  .owa-pulse-dock {
+    left: 10px;
+    bottom: 10px;
+  }
+  .owa-ooze-cam-bar {
+    right: 10px;
+    bottom: 10px;
+  }
+  .owa-scale-bar {
+    display: none !important;
+  }
+  /* The buttons of life get the whole width, three in a row. */
+  body.owa-ooze-fullscreen #mainColumn #evolution {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 54px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    padding: 6px !important;
+  }
+  body.owa-ooze-fullscreen #mainColumn #evolution .action {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  body.owa-ooze-fullscreen #mainColumn #evolution .action a.button,
+  body.owa-ooze-fullscreen #mainColumn #evolution .action .button {
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 6px !important;
+    font-size: 12px !important;
+  }
+  body.owa-ooze-fullscreen #mainColumn #evolution .evolving {
+    grid-column: 1 / -1 !important;
+  }
 }
