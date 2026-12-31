@@ -677,6 +677,12 @@
     titleVisible = false;
     window.__owaTitleVisible = false;
     titleOverlay.classList.add("is-hidden");
+    // The live view lies over the first tab. A game that was left on Settings comes back on that tab, and its
+    // rows would show through the view.
+    const firstTab = document.querySelector("#mainColumn .tabs li");
+    if (document.body.classList.contains("owa-ooze-fullscreen") && firstTab && !firstTab.classList.contains("is-active")) {
+      firstTab.querySelector("a")?.click();
+    }
     syncAll();
   };
 
