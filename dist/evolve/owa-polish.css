@@ -2658,12 +2658,16 @@ body.owa-ooze-fullscreen .popper {
   }
 }
 
-/* A phone held sideways: the start button has to be in sight, so the how-to rows step back. */
-@media (max-height: 480px) and (min-width: 480px) {
+/* On a low screen the start button has to be in sight, so the how-to rows step back. */
+@media (max-height: 700px) {
+  .owa-title-overlay {
+    overflow-y: auto;
+  }
+}
+@media (max-height: 500px), (max-height: 600px) and (max-width: 600px) {
   .owa-title-overlay {
     gap: 8px;
     padding: 12px 24px;
-    overflow-y: auto;
   }
   .owa-title-main {
     padding: 16px 20px;
