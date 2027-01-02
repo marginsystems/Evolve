@@ -2657,3 +2657,22 @@ body.owa-ooze-fullscreen .popper {
     grid-column: 1 / -1 !important;
   }
 }
+
+/* A phone held sideways: the start button has to be in sight, so the how-to rows step back. */
+@media (max-height: 480px) and (min-width: 480px) {
+  .owa-title-overlay {
+    gap: 8px;
+    padding: 12px 24px;
+    overflow-y: auto;
+  }
+  .owa-title-main {
+    padding: 16px 20px;
+  }
+  .owa-title-heading {
+    font-size: 40px;
+  }
+  .owa-arc-list,
+  .owa-title-footer {
+    display: none;
+  }
+}
